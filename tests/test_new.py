@@ -1,3 +1,4 @@
+import re
 import io
 
 from piravel_console import Application
@@ -21,7 +22,9 @@ def test_new_writes_the_skeleton(tmp_path):
     expected = [
         "app/Http/Controllers/Controller.py", "app/Http/Middleware/__init__.py", "app/Models/__init__.py",
         "app/Providers/AppServiceProvider.py", "bootstrap/app.py", "bootstrap/providers.py",
-        "config/app.py", "config/database.py", "database/migrations/.gitkeep",
+        "config/app.py", "config/database.py", "config/auth.py", "config/session.py", "config/hashing.py",
+        "config/services.py", "app/Models/User.py", "database/migrations/.gitkeep",
+        "database/migrations/0001_01_01_000000_create_users_table.py",
         "database/seeders/DatabaseSeeder.py", "public/index.py", "resources/views/welcome.blade.html",
         "routes/web.py", "routes/api.py", "routes/console.py", "storage/logs/.gitignore",
         "tests/Feature/ExampleTest.py", "tests/Unit/ExampleTest.py", ".env", ".env.example", "pyproject.toml",
@@ -29,6 +32,8 @@ def test_new_writes_the_skeleton(tmp_path):
     for relativePath in expected:
         assert (root / relativePath).exists(), relativePath
     assert "APP_NAME=blog" in (root / ".env").read_text()
+    assert re.search(r"^APP_KEY=base64:[A-Za-z0-9+/=]{40,}$", (root / ".env").read_text(), re.MULTILINE)
+    assert "class User(Model, Authenticatable" in (root / "app/Models/User.py").read_text()
     assert "cd blog" in out.getvalue()
 
 

@@ -7,8 +7,10 @@ never types `python -m venv` or `pip install`.
 
 from __future__ import annotations
 
+import base64
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -134,12 +136,17 @@ def _venvPython(venv: Path) -> Path:
     return venv / "bin" / "python"
 
 
+def _generateKey() -> str:
+    """A fresh base64 key, the same shape Laravel's key:generate writes."""
+    return "base64:" + base64.b64encode(secrets.token_bytes(32)).decode("ascii")
+
+
 def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
     """Laravel's folder layout, file for file, with .py where Laravel has .php."""
     envFile = (
         f"APP_NAME={name}\n"
         "APP_ENV=local\n"
-        "APP_KEY=\n"
+        f"APP_KEY={_generateKey()}\n"
         "APP_DEBUG=true\n"
         "APP_URL=http://localhost:8000\n"
         "\n"
@@ -190,7 +197,14 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
         "app/Http/Middleware/__init__.py": "",
         "app/Http/Requests/__init__.py": "",
         "app/Http/Resources/__init__.py": "",
-        "app/Models/__init__.py": "",
+        "app/Models/__init__.py": "from .User import User\n",
+        "app/Models/User.py": (
+            "from piravel import Authenticatable, HasApiTokens, Model, MustVerifyEmail\n\n\n"
+            "class User(Model, Authenticatable, HasApiTokens, MustVerifyEmail):\n"
+            "    fillable = ['name', 'email', 'password']\n"
+            "    hidden = ['password', 'remember_token']\n"
+            "    casts = {'email_verified_at': 'datetime'}\n"
+        ),
         "app/Policies/__init__.py": "",
         "app/Providers/__init__.py": "from .AppServiceProvider import AppServiceProvider\n",
         "app/Providers/AppServiceProvider.py": (
@@ -230,6 +244,69 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "    'timezone': 'UTC',\n"
             "    'locale': 'en',\n"
             "    'key': env('APP_KEY'),\n"
+            "}\n"
+        ),
+        "config/auth.py": (
+            "from piravel import env\n\n"
+            "config = {\n"
+            "    'defaults': {'guard': env('AUTH_GUARD', 'web'), 'passwords': 'users'},\n"
+            "    # Guard drivers: session, token, sanctum, jwt, passport, jwks, oidc, workos, auth0, clerk,\n"
+            "    # firebase, supabase, okta, keycloak, cognito.\n"
+            "    'guards': {\n"
+            "        'web': {'driver': 'session', 'provider': 'users'},\n"
+            "        'api': {'driver': 'sanctum', 'provider': 'users'},\n"
+            "    },\n"
+            "    'providers': {\n"
+            "        'users': {'driver': 'model', 'model': env('AUTH_MODEL', 'app.Models.User')},\n"
+            "    },\n"
+            "    'passwords': {\n"
+            "        'users': {'provider': 'users', 'table': 'password_reset_tokens', 'expire': 60, 'throttle': 60},\n"
+            "    },\n"
+            "    'password_timeout': 10800,\n"
+            "}\n"
+        ),
+        "config/hashing.py": (
+            "from piravel import env\n\n"
+            "# pbkdf2 needs nothing installed; bcrypt and argon2 come from piravel-auth[bcrypt] / [argon2].\n"
+            "config = {\n"
+            "    'driver': env('HASH_DRIVER', 'pbkdf2'),\n"
+            "    'pbkdf2': {'iterations': env('PBKDF2_ITERATIONS', 600000)},\n"
+            "    'bcrypt': {'rounds': env('BCRYPT_ROUNDS', 12)},\n"
+            "    'argon2': {'memory': 65536, 'threads': 1, 'time': 4},\n"
+            "}\n"
+        ),
+        "config/session.py": (
+            "from piravel import env\n\n"
+            "config = {\n"
+            "    'driver': env('SESSION_DRIVER', 'file'),  # file, cookie, database or array\n"
+            "    'lifetime': env('SESSION_LIFETIME', 120),\n"
+            "    'expire_on_close': False,\n"
+            "    'files': 'storage/framework/sessions',\n"
+            "    'connection': env('SESSION_CONNECTION'),\n"
+            "    'table': env('SESSION_TABLE', 'sessions'),\n"
+            "    'lottery': [2, 100],\n"
+            "    'cookie': env('SESSION_COOKIE'),\n"
+            "    'path': '/',\n"
+            "    'domain': env('SESSION_DOMAIN'),\n"
+            "    'secure': env('SESSION_SECURE_COOKIE', False),\n"
+            "    'http_only': True,\n"
+            "    'same_site': 'lax',\n"
+            "}\n"
+        ),
+        "config/services.py": (
+            "from piravel import env\n\n"
+            "# Third-party credentials. Socialite reads its providers from here: Socialite.driver('github').\n"
+            "config = {\n"
+            "    'github': {\n"
+            "        'client_id': env('GITHUB_CLIENT_ID'),\n"
+            "        'client_secret': env('GITHUB_CLIENT_SECRET'),\n"
+            "        'redirect': env('GITHUB_REDIRECT_URI', '/auth/github/callback'),\n"
+            "    },\n"
+            "    'google': {\n"
+            "        'client_id': env('GOOGLE_CLIENT_ID'),\n"
+            "        'client_secret': env('GOOGLE_CLIENT_SECRET'),\n"
+            "        'redirect': env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),\n"
+            "    },\n"
             "}\n"
         ),
         "config/database.py": (
@@ -281,6 +358,34 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
         "database/__init__.py": "",
         "database/factories/.gitkeep": "",
         "database/migrations/.gitkeep": "",
+        "database/migrations/0001_01_01_000000_create_users_table.py": (
+            "from piravel import Migration, Schema\n\n\n"
+            "class CreateUsersTable(Migration):\n"
+            "    def up(this):\n"
+            "        with Schema.create('users') as table:\n"
+            "            table.id()\n"
+            "            table.string('name')\n"
+            "            table.string('email').unique()\n"
+            "            table.timestamp('email_verified_at').nullable()\n"
+            "            table.string('password')\n"
+            "            table.rememberToken()\n"
+            "            table.timestamps()\n\n"
+            "        with Schema.create('password_reset_tokens') as table:\n"
+            "            table.string('email').primary()\n"
+            "            table.string('token')\n"
+            "            table.timestamp('created_at').nullable()\n\n"
+            "        with Schema.create('sessions') as table:\n"
+            "            table.string('id').primary()\n"
+            "            table.unsignedBigInteger('user_id').nullable().index()\n"
+            "            table.string('ip_address', 45).nullable()\n"
+            "            table.text('user_agent').nullable()\n"
+            "            table.longText('payload')\n"
+            "            table.integer('last_activity').index()\n\n"
+            "    def down(this):\n"
+            "        Schema.dropIfExists('sessions')\n"
+            "        Schema.dropIfExists('password_reset_tokens')\n"
+            "        Schema.dropIfExists('users')\n"
+        ),
         "database/seeders/__init__.py": "",
         "database/seeders/DatabaseSeeder.py": (
             "from piravel import Seeder, public\n\n\n"
