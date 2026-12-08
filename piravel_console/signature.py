@@ -64,18 +64,18 @@ class Signature:
             this.arguments.append(_parseArgument(body, description))
 
     def argument(this, name: str) -> Argument | None:
-        return next((a for a in this.arguments if a.name == name), None)
+        return next((argument for argument in this.arguments if argument.name == name), None)
 
     def option(this, name: str) -> Option | None:
-        return next((o for o in this.options if o.name == name), None)
+        return next((option for option in this.options if option.name == name), None)
 
     def usage(this) -> str:
         parts = [this.name]
         if this.options:
             parts.append("[options]")
-        for a in this.arguments:
-            piece = f"<{a.name}>" if not a.optional else f"[<{a.name}>]"
-            if a.array:
+        for argument in this.arguments:
+            piece = f"<{argument.name}>" if not argument.optional else f"[<{argument.name}>]"
+            if argument.array:
                 piece += "..."
             parts.append(piece)
         return " ".join(parts)

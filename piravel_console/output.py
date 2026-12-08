@@ -51,19 +51,19 @@ class Output:
         this.errorStream.write(this.style(f" {text} ", "error") + "\n")
 
     def table(this, headers: Sequence[str], rows: Iterable[Sequence[object]]) -> None:
-        rows = [[str(c) for c in r] for r in rows]
-        widths = [len(h) for h in headers]
-        for r in rows:
-            for i, c in enumerate(r):
-                widths[i] = max(widths[i], len(c))
-        sep = "+" + "+".join("-" * (w + 2) for w in widths) + "+"
-        fmt = "|" + "|".join(f" {{:<{w}}} " for w in widths) + "|"
-        this.line(sep)
-        this.line(fmt.format(*headers))
-        this.line(sep)
-        for r in rows:
-            this.line(fmt.format(*r))
-        this.line(sep)
+        rows = [[str(cell) for cell in row] for row in rows]
+        widths = [len(header) for header in headers]
+        for row in rows:
+            for index, cell in enumerate(row):
+                widths[index] = max(widths[index], len(cell))
+        divider = "+" + "+".join("-" * (width + 2) for width in widths) + "+"
+        rowFormat = "|" + "|".join(f" {{:<{width}}} " for width in widths) + "|"
+        this.line(divider)
+        this.line(rowFormat.format(*headers))
+        this.line(divider)
+        for row in rows:
+            this.line(rowFormat.format(*row))
+        this.line(divider)
 
     def ask(this, question: str, default: str | None = None) -> str:
         suffix = f" [{default}]" if default is not None else ""
@@ -81,8 +81,8 @@ class Output:
 
     def choice(this, question: str, choices: Sequence[str], default: int = 0) -> str:
         this.question(question)
-        for i, c in enumerate(choices):
-            this.line(f"  [{i}] {c}")
+        for index, label in enumerate(choices):
+            this.line(f"  [{index}] {label}")
         answer = this.ask("Choose", str(default))
         try:
             return choices[int(answer)]

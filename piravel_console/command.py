@@ -34,7 +34,6 @@ class Command:
     def name(this) -> str:
         return this.parsed.name
 
-    # Input -----------------------------------------------------------------
 
     def argument(this, key: str | None = None) -> Any:
         return dict(this._arguments) if key is None else this._arguments.get(key)
@@ -45,7 +44,6 @@ class Command:
     def hasOption(this, key: str) -> bool:
         return key in this._options and this._options[key] not in (None, False, [])
 
-    # Output ----------------------------------------------------------------
 
     def line(this, text: str = "") -> None:
         this.output.line(text)
@@ -86,7 +84,6 @@ class Command:
             raise CommandError("This command is not attached to an application, so it cannot call others.")
         return this.app.call(command, argv or [], output=this.output)
 
-    # Lifecycle -------------------------------------------------------------
 
     def handle(this) -> int | None:
         raise NotImplementedError(f"{type(this).__name__} must implement handle().")
@@ -103,105 +100,111 @@ class Command:
         lines += ["Usage:", f"  {this.parsed.usage()}", ""]
         if this.parsed.arguments:
             lines.append("Arguments:")
-            width = max(len(a.name) for a in this.parsed.arguments) + 2
-            for a in this.parsed.arguments:
-                extra = f" [default: {a.default}]" if a.default not in (None, []) else ""
-                lines.append(f"  {a.name:<{width}}{a.description}{extra}")
+            width = max(len(argument.name) for argument in this.parsed.arguments) + 2
+            for argument in this.parsed.arguments:
+                extra = f" [default: {argument.default}]" if argument.default not in (None, []) else ""
+                lines.append(f"  {argument.name:<{width}}{argument.description}{extra}")
             lines.append("")
         if this.parsed.options:
             lines.append("Options:")
             labels = []
-            for o in this.parsed.options:
-                label = f"--{o.name}"
-                if o.shortcut:
-                    label = f"-{o.shortcut}, " + label
-                if o.acceptsValue:
-                    label += f"[={o.name.upper()}]" if o.default is not None else f"={o.name.upper()}"
+            for option in this.parsed.options:
+                label = f"--{option.name}"
+                if option.shortcut:
+                    label = f"-{option.shortcut}, " + label
+                if option.acceptsValue:
+                    label += f"[={option.name.upper()}]" if option.default is not None else f"={option.name.upper()}"
                 labels.append(label)
-            width = max(len(l) for l in labels) + 2
-            for o, label in zip(this.parsed.options, labels):
-                extra = f" [default: {o.default}]" if o.acceptsValue and o.default not in (None, []) else ""
-                lines.append(f"  {label:<{width}}{o.description}{extra}")
+            width = max(len(label) for label in labels) + 2
+            for option, label in zip(this.parsed.options, labels):
+                extra = f" [default: {option.default}]" if option.acceptsValue and option.default not in (None, []) else ""
+                lines.append(f"  {label:<{width}}{option.description}{extra}")
             lines.append("")
         return "\n".join(lines).rstrip() + "\n"
 
 
-def _bind(sig: Signature, argv: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
-    arguments: dict[str, Any] = {a.name: a.default for a in sig.arguments}
-    options: dict[str, Any] = {o.name: (list(o.default) if o.array else o.default) for o in sig.options}
+def _bind(signature: Signature, argv: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Match raw argv against a signature. Returns (arguments, options) ready for handle()."""
+    arguments: dict[str, Any] = {argument.name: argument.default for argument in signature.arguments}
+    options: dict[str, Any] = {}
+    for option in signature.options:
+        options[option.name] = list(option.default) if option.array else option.default
+
     positional: list[str] = []
-    i = 0
-    onlyPositional = False
-    while i < len(argv):
-        token = argv[i]
-        if onlyPositional or not token.startswith("-") or token == "-":
+    position = 0
+    everythingIsPositional = False
+    while position < len(argv):
+        token = argv[position]
+        if everythingIsPositional or not token.startswith("-") or token == "-":
             positional.append(token)
         elif token == "--":
-            onlyPositional = True
+            everythingIsPositional = True
         elif token.startswith("--"):
-            name, eq, value = token[2:].partition("=")
-            opt = sig.option(name)
-            if opt is None:
-                suggestion = _suggest(name, [o.name for o in sig.options])
-                raise CommandError(f"The \"--{name}\" option does not exist.{suggestion}")
-            if not opt.acceptsValue:
-                if eq:
+            name, hasEquals, value = token[2:].partition("=")
+            option = signature.option(name)
+            if option is None:
+                knownNames = [known.name for known in signature.options]
+                raise CommandError(f"The \"--{name}\" option does not exist.{_suggest(name, knownNames)}")
+            if not option.acceptsValue:
+                if hasEquals:
                     raise CommandError(f"The \"--{name}\" option does not accept a value.")
                 options[name] = True
             else:
-                if not eq:
-                    if i + 1 < len(argv) and not argv[i + 1].startswith("-"):
-                        i += 1
-                        value = argv[i]
-                    elif opt.default is not None and not opt.array:
-                        value = opt.default
+                if not hasEquals:
+                    nextToken = argv[position + 1] if position + 1 < len(argv) else None
+                    if nextToken is not None and not nextToken.startswith("-"):
+                        position += 1
+                        value = nextToken
+                    elif option.default is not None and not option.array:
+                        value = option.default
                     else:
                         raise CommandError(f"The \"--{name}\" option requires a value.")
-                if opt.array:
+                if option.array:
                     options[name].append(value)
                 else:
                     options[name] = value
         else:
             letters = token[1:]
-            for pos, letter in enumerate(letters):
-                opt = next((o for o in sig.options if o.shortcut == letter), None)
-                if opt is None:
+            for index, letter in enumerate(letters):
+                option = next((known for known in signature.options if known.shortcut == letter), None)
+                if option is None:
                     raise CommandError(f"The \"-{letter}\" option does not exist.")
-                if not opt.acceptsValue:
-                    options[opt.name] = True
+                if not option.acceptsValue:
+                    options[option.name] = True
                     continue
-                rest = letters[pos + 1:]
-                if rest:
-                    value = rest.lstrip("=")
-                elif i + 1 < len(argv):
-                    i += 1
-                    value = argv[i]
+                remainder = letters[index + 1:]
+                if remainder:
+                    value = remainder.lstrip("=")
+                elif position + 1 < len(argv):
+                    position += 1
+                    value = argv[position]
                 else:
                     raise CommandError(f"The \"-{letter}\" option requires a value.")
-                if opt.array:
-                    options[opt.name].append(value)
+                if option.array:
+                    options[option.name].append(value)
                 else:
-                    options[opt.name] = value
+                    options[option.name] = value
                 break
-        i += 1
+        position += 1
 
-    for a in sig.arguments:
-        if a.array:
+    for argument in signature.arguments:
+        if argument.array:
             if positional:
-                arguments[a.name] = positional
+                arguments[argument.name] = positional
                 positional = []
-            elif not a.optional:
-                raise CommandError(f"Not enough arguments (missing: \"{a.name}\").")
+            elif not argument.optional:
+                raise CommandError(f"Not enough arguments (missing: \"{argument.name}\").")
             break
         if positional:
-            arguments[a.name] = positional.pop(0)
-        elif not a.optional:
-            raise CommandError(f"Not enough arguments (missing: \"{a.name}\").")
+            arguments[argument.name] = positional.pop(0)
+        elif not argument.optional:
+            raise CommandError(f"Not enough arguments (missing: \"{argument.name}\").")
     if positional:
-        raise CommandError(f"Too many arguments, expected arguments: \"{' '.join(a.name for a in sig.arguments) or 'none'}\".")
+        expected = " ".join(argument.name for argument in signature.arguments) or "none"
+        raise CommandError(f"Too many arguments, expected arguments: \"{expected}\".")
     return arguments, options
 
 
 def _suggest(name: str, candidates: list[str]) -> str:
-    close = difflib.get_close_matches(name, candidates, n=1)
-    return f" Did you mean \"--{close[0]}\"?" if close else ""
+    closeMatches = difflib.get_close_matches(name, candidates, n=1)
+    return f" Did you mean \"--{closeMatches[0]}\"?" if closeMatches else ""

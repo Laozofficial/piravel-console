@@ -29,26 +29,25 @@ class Application:
         this._commands: dict[str, type[Command]] = {}
         this._discovered = False
 
-    # Registration ----------------------------------------------------------
 
     def add(this, *commands: type[Command]) -> "Application":
-        for cls in commands:
-            instance = cls(this, this.output)
-            this._commands[instance.name] = cls
+        for commandClass in commands:
+            instance = commandClass(this, this.output)
+            this._commands[instance.name] = commandClass
         return this
 
     def discover(this) -> "Application":
         if this._discovered:
             return this
         this._discovered = True
-        for ep in entry_points(group=ENTRY_POINT_GROUP):
+        for entryPoint in entry_points(group=ENTRY_POINT_GROUP):
             try:
-                cls = ep.load()
+                commandClass = entryPoint.load()
             except Exception as e:  # a broken plugin must not kill the CLI
-                this.output.warn(f"Skipping command \"{ep.name}\" from {ep.value}: {e}")
+                this.output.warn(f"Skipping command \"{entryPoint.name}\" from {entryPoint.value}: {e}")
                 continue
-            if isinstance(cls, type) and issubclass(cls, Command):
-                this.add(cls)
+            if isinstance(commandClass, type) and issubclass(commandClass, Command):
+                this.add(commandClass)
         return this
 
     def commands(this) -> dict[str, type[Command]]:
@@ -58,13 +57,12 @@ class Application:
     def has(this, name: str) -> bool:
         return name in this.commands()
 
-    # Running ---------------------------------------------------------------
 
     def call(this, name: str, argv: Iterable[str] = (), output: Output | None = None) -> int:
-        cls = this.commands().get(name)
-        if cls is None:
+        commandClass = this.commands().get(name)
+        if commandClass is None:
             raise CommandError(this._unknown(name))
-        return cls(this, output or this.output).run(list(argv))
+        return commandClass(this, output or this.output).run(list(argv))
 
     def run(this, argv: list[str] | None = None) -> int:
         argv = list(sys.argv[1:] if argv is None else argv)
@@ -88,43 +86,48 @@ class Application:
             this.output.newLine()
             return 130
 
-    # Help ------------------------------------------------------------------
 
     def _help(this, name: str) -> int:
-        cls = this.commands().get(name)
-        if cls is None:
+        commandClass = this.commands().get(name)
+        if commandClass is None:
             raise CommandError(this._unknown(name))
-        this.output.line(cls(this, this.output).help())
+        this.output.line(commandClass(this, this.output).help())
         return 0
 
     def _list(this) -> None:
-        o = this.output
-        o.line(f"{o.style(this.name, 'bold')} {o.style(this.version, 'info')}")
-        o.newLine()
-        o.line(o.style("Usage:", "comment"))
-        o.line("  command [options] [arguments]")
-        o.newLine()
-        visible = {n: c for n, c in this.commands().items() if not c.hidden}
+        out = this.output
+        out.line(f"{out.style(this.name, 'bold')} {out.style(this.version, 'info')}")
+        out.newLine()
+        out.line(out.style("Usage:", "comment"))
+        out.line("  command [options] [arguments]")
+        out.newLine()
+
+        visible = {name: command for name, command in this.commands().items() if not command.hidden}
         if not visible:
-            o.line(o.style("No commands are installed.", "comment"))
-            o.line("  Install a project (pip install piravel) or run `piravel new <name>`.")
+            out.line(out.style("No commands are installed.", "comment"))
+            out.line("  Install a project (pip install piravel) or run `piravel new <name>`.")
             return
-        width = max(len(n) for n in visible) + 2
-        groups: dict[str, list[tuple[str, type[Command]]]] = {}
-        for n, c in visible.items():
-            groups.setdefault(n.split(":")[0] if ":" in n else "", []).append((n, c))
-        o.line(o.style("Available commands:", "comment"))
-        for group in sorted(groups, key=lambda g: (g != "", g)):
-            if group:
-                o.line(o.style(f" {group}", "comment"))
-            for n, c in groups[group]:
-                o.line(f"  {o.style(n, 'info'):<{width + (len(o.style('', 'info')))}}{c.description}")
+
+        # Commands group by their namespace, the part before the colon, like Artisan's list.
+        grouped: dict[str, list[tuple[str, type[Command]]]] = {}
+        for name, command in visible.items():
+            namespace = name.split(":")[0] if ":" in name else ""
+            grouped.setdefault(namespace, []).append((name, command))
+
+        column = max(len(name) for name in visible) + 2
+        colorPadding = len(out.style("", "info"))
+        out.line(out.style("Available commands:", "comment"))
+        for namespace in sorted(grouped, key=lambda value: (value != "", value)):
+            if namespace:
+                out.line(out.style(f" {namespace}", "comment"))
+            for name, command in grouped[namespace]:
+                out.line(f"  {out.style(name, 'info'):<{column + colorPadding}}{command.description}")
 
     def _unknown(this, name: str) -> str:
-        close = difflib.get_close_matches(name, list(this.commands()), n=3)
+        closeMatches = difflib.get_close_matches(name, list(this.commands()), n=3)
         hint = ""
-        if close:
-            hint = "\n\nDid you mean one of these?\n    " + "\n    ".join(close)
+        if closeMatches:
+            hint = "\n\nDid you mean one of these?\n    " + "\n    ".join(closeMatches)
         return f"Command \"{name}\" is not defined.{hint}"
 
 

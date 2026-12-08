@@ -124,7 +124,7 @@ def _writeSkeleton(target: Path, name: str) -> None:
         "storage/logs/.gitkeep": "",
         "tests/__init__.py": "",
     }
-    for rel, content in files.items():
-        path = target / rel
+    for relativePath, content in files.items():
+        path = target / relativePath
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8", newline="\n")
