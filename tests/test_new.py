@@ -18,9 +18,16 @@ def test_new_writes_the_skeleton(tmp_path):
     code = a.run(["new", "blog", "--path", str(tmp_path), "--no-install", "--no-git"])
     assert code == 0
     root = tmp_path / "blog"
-    for rel in ["routes/web.py", "routes/api.py", "app/controllers/__init__.py", ".env", "pyproject.toml",
-                "resources/views/welcome.blade.html"]:
-        assert (root / rel).exists(), rel
+    expected = [
+        "app/Http/Controllers/Controller.py", "app/Http/Middleware/__init__.py", "app/Models/__init__.py",
+        "app/Providers/AppServiceProvider.py", "bootstrap/app.py", "bootstrap/providers.py",
+        "config/app.py", "config/database.py", "database/migrations/.gitkeep",
+        "database/seeders/DatabaseSeeder.py", "public/index.py", "resources/views/welcome.blade.html",
+        "routes/web.py", "routes/api.py", "routes/console.py", "storage/logs/.gitignore",
+        "tests/Feature/ExampleTest.py", "tests/Unit/ExampleTest.py", ".env", ".env.example", "pyproject.toml",
+    ]
+    for relativePath in expected:
+        assert (root / relativePath).exists(), relativePath
     assert "APP_NAME=blog" in (root / ".env").read_text()
     assert "cd blog" in out.getvalue()
 

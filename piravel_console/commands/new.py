@@ -85,27 +85,171 @@ def _venvPython(venv: Path) -> Path:
 
 
 def _writeSkeleton(target: Path, name: str) -> None:
+    """Laravel's folder layout, file for file, with .py where Laravel has .php."""
+    envFile = (
+        f"APP_NAME={name}\n"
+        "APP_ENV=local\n"
+        "APP_KEY=\n"
+        "APP_DEBUG=true\n"
+        "APP_URL=http://localhost:8000\n"
+        "\n"
+        "LOG_CHANNEL=stack\n"
+        "\n"
+        "DB_CONNECTION=sqlite\n"
+        "\n"
+        "SESSION_DRIVER=file\n"
+        "CACHE_STORE=file\n"
+        "QUEUE_CONNECTION=sync\n"
+        "\n"
+        "MAIL_MAILER=log\n"
+    )
+    packageName = name.lower().replace("_", "-")
     files = {
         "README.md": f"# {name}\n\nA Piravel application.\n\n```\npiravel serve\n```\n",
-        ".gitignore": ".venv/\n__pycache__/\n*.py[cod]\n.env\n*.sqlite\nstorage/logs/\n",
-        ".env.example": (
-            f"APP_NAME={name}\nAPP_ENV=local\nAPP_DEBUG=true\nAPP_URL=http://localhost:8000\n\n"
-            "DB_CONNECTION=sqlite\n"
+        ".gitignore": (
+            ".venv/\n__pycache__/\n*.py[cod]\n.env\n.env.backup\n*.sqlite\n"
+            "storage/app/*\n!storage/app/public/\nstorage/framework/cache/*\nstorage/framework/sessions/*\n"
+            "storage/framework/views/*\nstorage/logs/*\n!**/.gitkeep\n"
         ),
-        ".env": (
-            f"APP_NAME={name}\nAPP_ENV=local\nAPP_DEBUG=true\nAPP_URL=http://localhost:8000\n\n"
-            "DB_CONNECTION=sqlite\n"
-        ),
+        ".env.example": envFile,
+        ".env": envFile,
         "pyproject.toml": (
             "[project]\n"
-            f"name = \"{name.lower().replace('_', '-')}\"\n"
+            f"name = \"{packageName}\"\n"
             "version = \"0.1.0\"\n"
             "requires-python = \">=3.11\"\n"
             "dependencies = [\"piravel\"]\n"
+            "\n"
+            "[project.optional-dependencies]\n"
+            "dev = [\"pytest>=8\"]\n"
+            "\n"
+            "[tool.pytest.ini_options]\n"
+            "testpaths = [\"tests\"]\n"
+            "python_files = [\"*Test.py\", \"test_*.py\"]\n"
         ),
         "app/__init__.py": "",
-        "app/controllers/__init__.py": "",
-        "app/models/__init__.py": "",
+        "app/Console/__init__.py": "",
+        "app/Console/Commands/__init__.py": "",
+        "app/Http/__init__.py": "",
+        "app/Http/Controllers/__init__.py": "",
+        "app/Http/Controllers/Controller.py": (
+            "from piravel import Controller as BaseController\n\n\n"
+            "class Controller(BaseController):\n"
+            "    \"\"\"Every controller in this app extends this one. Shared helpers go here.\"\"\"\n"
+        ),
+        "app/Http/Middleware/__init__.py": "",
+        "app/Http/Requests/__init__.py": "",
+        "app/Http/Resources/__init__.py": "",
+        "app/Models/__init__.py": "",
+        "app/Policies/__init__.py": "",
+        "app/Providers/__init__.py": "from .AppServiceProvider import AppServiceProvider\n",
+        "app/Providers/AppServiceProvider.py": (
+            "from piravel import ServiceProvider, public\n\n\n"
+            "class AppServiceProvider(ServiceProvider):\n"
+            "    @public\n"
+            "    def register(this):\n"
+            "        \"\"\"Bind things into the container. Runs before every provider has booted.\"\"\"\n"
+            "        pass\n\n"
+            "    @public\n"
+            "    def boot(this):\n"
+            "        \"\"\"Runs once every provider is registered. Gates, observers and macros go here.\"\"\"\n"
+            "        pass\n"
+        ),
+        "bootstrap/__init__.py": "",
+        "bootstrap/app.py": (
+            "\"\"\"Build the application. `piravel serve` and public/index.py both start here.\"\"\"\n\n"
+            "from pathlib import Path\n\n"
+            "from piravel import Application\n\n"
+            "app = Application(Path(__file__).resolve().parent.parent)\n"
+        ),
+        "bootstrap/providers.py": (
+            "\"\"\"Service providers to load, in order.\"\"\"\n\n"
+            "providers = [\n"
+            "    'app.Providers.AppServiceProvider',\n"
+            "]\n"
+        ),
+        "bootstrap/cache/.gitignore": "*\n!.gitignore\n",
+        "config/__init__.py": "",
+        "config/app.py": (
+            "from piravel import env\n\n"
+            "config = {\n"
+            "    'name': env('APP_NAME', 'Piravel'),\n"
+            "    'env': env('APP_ENV', 'production'),\n"
+            "    'debug': env('APP_DEBUG', False),\n"
+            "    'url': env('APP_URL', 'http://localhost'),\n"
+            "    'timezone': 'UTC',\n"
+            "    'locale': 'en',\n"
+            "    'key': env('APP_KEY'),\n"
+            "}\n"
+        ),
+        "config/database.py": (
+            "from piravel import env\n\n"
+            "config = {\n"
+            "    'default': env('DB_CONNECTION', 'sqlite'),\n"
+            "    'connections': {\n"
+            "        'sqlite': {\n"
+            "            'driver': 'sqlite',\n"
+            "            'database': env('DB_DATABASE', 'database/database.sqlite'),\n"
+            "        },\n"
+            "        'mysql': {\n"
+            "            'driver': 'mysql',\n"
+            "            'host': env('DB_HOST', '127.0.0.1'),\n"
+            "            'port': env('DB_PORT', '3306'),\n"
+            "            'database': env('DB_DATABASE', 'piravel'),\n"
+            "            'username': env('DB_USERNAME', 'root'),\n"
+            "            'password': env('DB_PASSWORD', ''),\n"
+            "        },\n"
+            "        'pgsql': {\n"
+            "            'driver': 'pgsql',\n"
+            "            'host': env('DB_HOST', '127.0.0.1'),\n"
+            "            'port': env('DB_PORT', '5432'),\n"
+            "            'database': env('DB_DATABASE', 'piravel'),\n"
+            "            'username': env('DB_USERNAME', 'postgres'),\n"
+            "            'password': env('DB_PASSWORD', ''),\n"
+            "        },\n"
+            "    },\n"
+            "}\n"
+        ),
+        "config/logging.py": (
+            "from piravel import env\n\n"
+            "config = {\n"
+            "    'default': env('LOG_CHANNEL', 'stack'),\n"
+            "    'channels': {\n"
+            "        'stack': {'driver': 'stack', 'channels': ['single']},\n"
+            "        'single': {'driver': 'single', 'path': 'storage/logs/piravel.log', 'level': env('LOG_LEVEL', 'debug')},\n"
+            "    },\n"
+            "}\n"
+        ),
+        "database/__init__.py": "",
+        "database/factories/.gitkeep": "",
+        "database/migrations/.gitkeep": "",
+        "database/seeders/__init__.py": "",
+        "database/seeders/DatabaseSeeder.py": (
+            "from piravel import Seeder, public\n\n\n"
+            "class DatabaseSeeder(Seeder):\n"
+            "    @public\n"
+            "    def run(this):\n"
+            "        \"\"\"Seed the application's database.\"\"\"\n"
+            "        pass\n"
+        ),
+        "database/.gitignore": "*.sqlite\n*.sqlite-journal\n",
+        "public/__init__.py": "",
+        "public/index.py": (
+            "\"\"\"The HTTP entry point, like Laravel's public/index.php.\n\n"
+            "    uvicorn public.index:app\n"
+            "\"\"\"\n\n"
+            "from bootstrap.app import app as application\n\n"
+            "app = application.asgi()\n"
+        ),
+        "public/favicon.ico": "",
+        "public/robots.txt": "User-agent: *\nDisallow:\n",
+        "resources/css/app.css": "",
+        "resources/js/app.js": "",
+        "resources/views/welcome.blade.html": (
+            "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n"
+            "  <title>{{ $appName }}</title>\n</head>\n<body>\n"
+            "  <h1>{{ $appName }}</h1>\n  <p>Your Piravel app is running.</p>\n</body>\n</html>\n"
+        ),
         "routes/__init__.py": "",
         "routes/web.py": (
             "from piravel import Route, view\n\n"
@@ -116,13 +260,33 @@ def _writeSkeleton(target: Path, name: str) -> None:
             "# Every route here is prefixed with /api.\n"
             "Route.get('/ping', lambda: {'pong': True})\n"
         ),
-        "resources/views/welcome.blade.html": (
-            "<!doctype html>\n<html>\n<head><title>{{ $appName }}</title></head>\n"
-            "<body>\n  <h1>{{ $appName }}</h1>\n  <p>Your Piravel app is running.</p>\n</body>\n</html>\n"
+        "routes/console.py": (
+            "from piravel import Artisan\n\n"
+            "# Closure-based console commands. Named ones live in app/Console/Commands.\n"
+            "# Artisan.command('inspire', lambda command: command.comment('Simplicity is the ultimate sophistication.'))\n"
         ),
-        "database/migrations/.gitkeep": "",
-        "storage/logs/.gitkeep": "",
+        "storage/app/.gitignore": "*\n!public/\n!.gitignore\n",
+        "storage/app/public/.gitignore": "*\n!.gitignore\n",
+        "storage/framework/cache/.gitignore": "*\n!.gitignore\n",
+        "storage/framework/sessions/.gitignore": "*\n!.gitignore\n",
+        "storage/framework/views/.gitignore": "*\n!.gitignore\n",
+        "storage/logs/.gitignore": "*\n!.gitignore\n",
         "tests/__init__.py": "",
+        "tests/Feature/__init__.py": "",
+        "tests/Feature/ExampleTest.py": (
+            "from piravel.testing import TestCase\n\n\n"
+            "class ExampleTest(TestCase):\n"
+            "    def test_the_application_returns_a_successful_response(this):\n"
+            "        response = this.get('/')\n"
+            "        response.assertStatus(200)\n"
+        ),
+        "tests/Unit/__init__.py": "",
+        "tests/Unit/ExampleTest.py": (
+            "from piravel.testing import TestCase\n\n\n"
+            "class ExampleTest(TestCase):\n"
+            "    def test_that_true_is_true(this):\n"
+            "        this.assertTrue(True)\n"
+        ),
     }
     for relativePath, content in files.items():
         path = target / relativePath
