@@ -23,6 +23,8 @@ class NewCommand(Command):
     signature = (
         "new {name : The name of the project folder}"
         " {--path= : Create the project inside this folder instead of the current one}"
+        " {--database= : The database the app will use: sqlite, mysql, mariadb or pgsql}"
+        " {--no-interaction : Never ask questions; take the defaults}"
         " {--no-install : Skip creating the virtual environment and installing piravel}"
         " {--no-git : Skip git init}"
         " {--force : Create even if the folder already exists and is not empty}"
@@ -38,13 +40,16 @@ class NewCommand(Command):
         if target.exists() and any(target.iterdir()) and not this.option("force"):
             this.fail(f"The folder {target} already exists and is not empty. Pick another name or pass --force.")
 
+        database = this._chooseDatabase()
+
         this.info(f"Creating a new Piravel project in {target}")
         this.newLine()
-        _writeSkeleton(target, name)
+        _writeSkeleton(target, name, database)
         this.line("  Skeleton written")
+        this.line(f"  Database: {DATABASES[database]['label']}")
 
         if not this.option("no-install"):
-            this._createEnvironment(target)
+            this._createEnvironment(target, database)
         if not this.option("no-git"):
             this._initGit(target)
 
@@ -54,20 +59,35 @@ class NewCommand(Command):
         this.line("  piravel serve")
         return 0
 
-    def _createEnvironment(this, target: Path) -> None:
+    def _chooseDatabase(this) -> str:
+        """`laravel new` asks which database the app will use. So do we. SQLite needs no server
+        and no driver, so it is the default and the answer when nobody can be asked."""
+        asked = (this.option("database") or "").strip().lower()
+        if asked:
+            if asked not in DATABASES:
+                this.fail(f"\"{asked}\" is not a database Piravel knows. Choose one of: {', '.join(DATABASES)}.")
+            return asked
+        if this.option("no-interaction") or not sys.stdin.isatty():
+            return "sqlite"
+        labels = [DATABASES[key]["label"] for key in DATABASES]
+        chosen = this.choice("Which database will your application use?", labels, 0)
+        return next(key for key in DATABASES if DATABASES[key]["label"] == chosen)
+
+    def _createEnvironment(this, target: Path, database: str) -> None:
         venv = target / ".venv"
         this.line("  Creating virtual environment")
         subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
         python = _venvPython(venv)
-        this.line("  Installing piravel")
+        requirement = _requirement(database)
+        this.line(f"  Installing {requirement}")
         result = subprocess.run(
-            [str(python), "-m", "pip", "install", "--quiet", "piravel"],
+            [str(python), "-m", "pip", "install", "--quiet", requirement],
             capture_output=True, text=True,
         )
         if result.returncode != 0:
             this.warn("  Could not install piravel into the new environment yet.")
             this.line("  Run this inside the project when you are ready:")
-            this.line(f"    {python} -m pip install piravel")
+            this.line(f"    {python} -m pip install {requirement}")
 
     def _initGit(this, target: Path) -> None:
         if shutil.which("git") is None:
@@ -78,13 +98,43 @@ class NewCommand(Command):
         subprocess.run(["git", "init", "-q", "-b", "main", str(target)], check=False)
 
 
+# The databases `piravel new` offers. `extra` is the piravel extra that brings the driver;
+# SQLite ships with Python, so it has none.
+DATABASES = {
+    "sqlite": {"label": "SQLite", "extra": None, "port": None},
+    "mysql": {"label": "MySQL", "extra": "mysql", "port": "3306"},
+    "mariadb": {"label": "MariaDB", "extra": "mariadb", "port": "3306"},
+    "pgsql": {"label": "PostgreSQL", "extra": "pgsql", "port": "5432"},
+}
+
+
+def _requirement(database: str) -> str:
+    extra = DATABASES[database]["extra"]
+    return f"piravel[{extra}]" if extra else "piravel"
+
+
+def _databaseEnv(database: str, name: str) -> str:
+    if database == "sqlite":
+        return "DB_CONNECTION=sqlite\n# DB_DATABASE=database/database.sqlite\n"
+    port = DATABASES[database]["port"]
+    user = "postgres" if database == "pgsql" else "root"
+    return (
+        f"DB_CONNECTION={database}\n"
+        "DB_HOST=127.0.0.1\n"
+        f"DB_PORT={port}\n"
+        f"DB_DATABASE={name.lower()}\n"
+        f"DB_USERNAME={user}\n"
+        "DB_PASSWORD=\n"
+    )
+
+
 def _venvPython(venv: Path) -> Path:
     if os.name == "nt":
         return venv / "Scripts" / "python.exe"
     return venv / "bin" / "python"
 
 
-def _writeSkeleton(target: Path, name: str) -> None:
+def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
     """Laravel's folder layout, file for file, with .py where Laravel has .php."""
     envFile = (
         f"APP_NAME={name}\n"
@@ -95,7 +145,7 @@ def _writeSkeleton(target: Path, name: str) -> None:
         "\n"
         "LOG_CHANNEL=stack\n"
         "\n"
-        "DB_CONNECTION=sqlite\n"
+        + _databaseEnv(database, name) +
         "\n"
         "SESSION_DRIVER=file\n"
         "CACHE_STORE=file\n"
@@ -118,7 +168,7 @@ def _writeSkeleton(target: Path, name: str) -> None:
             f"name = \"{packageName}\"\n"
             "version = \"0.1.0\"\n"
             "requires-python = \">=3.11\"\n"
-            "dependencies = [\"piravel\"]\n"
+            f"dependencies = [\"{_requirement(database)}\"]\n"
             "\n"
             "[project.optional-dependencies]\n"
             "dev = [\"pytest>=8\"]\n"
@@ -193,6 +243,14 @@ def _writeSkeleton(target: Path, name: str) -> None:
             "        },\n"
             "        'mysql': {\n"
             "            'driver': 'mysql',\n"
+            "            'host': env('DB_HOST', '127.0.0.1'),\n"
+            "            'port': env('DB_PORT', '3306'),\n"
+            "            'database': env('DB_DATABASE', 'piravel'),\n"
+            "            'username': env('DB_USERNAME', 'root'),\n"
+            "            'password': env('DB_PASSWORD', ''),\n"
+            "        },\n"
+            "        'mariadb': {\n"
+            "            'driver': 'mariadb',\n"
             "            'host': env('DB_HOST', '127.0.0.1'),\n"
             "            'port': env('DB_PORT', '3306'),\n"
             "            'database': env('DB_DATABASE', 'piravel'),\n"

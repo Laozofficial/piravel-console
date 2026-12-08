@@ -9,7 +9,9 @@ It knows nothing about the framework. It provides:
 - an `Application` that discovers commands from any installed package through the
   `piravel.commands` entry point group
 - coloured output, tables, prompts and confirmations
-- `piravel new <name>`, which works before any framework is installed
+- `piravel new <name>`, which works before any framework is installed. It asks which database
+  the app will use (`--database=sqlite|mysql|mariadb|pgsql` to skip the question), writes the
+  `.env` for it, and installs `piravel` with the matching driver extra into the project's venv
 
 ```python
 from piravel_console import Command

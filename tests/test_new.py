@@ -44,3 +44,26 @@ def test_new_rejects_bad_names(tmp_path):
     a, _, err = make()
     assert a.run(["new", "9lives", "--path", str(tmp_path), "--no-install", "--no-git"]) == 1
     assert "not a valid project name" in err.getvalue()
+
+
+def test_new_database_option_writes_env_and_dependency(tmp_path):
+    a, out, err = make()
+    code = a.run(["new", "shop", "--path", str(tmp_path), "--database", "mysql", "--no-install", "--no-git"])
+    assert code == 0
+    env = (tmp_path / "shop" / ".env").read_text()
+    assert "DB_CONNECTION=mysql" in env and "DB_PORT=3306" in env and "DB_DATABASE=shop" in env
+    assert 'dependencies = ["piravel[mysql]"]' in (tmp_path / "shop" / "pyproject.toml").read_text()
+    assert "'mariadb': {" in (tmp_path / "shop" / "config" / "database.py").read_text()
+
+
+def test_new_defaults_to_sqlite_without_a_terminal(tmp_path):
+    a, out, err = make()
+    assert a.run(["new", "notes", "--path", str(tmp_path), "--no-install", "--no-git"]) == 0
+    env = (tmp_path / "notes" / ".env").read_text()
+    assert "DB_CONNECTION=sqlite" in env and "DB_HOST" not in env
+    assert 'dependencies = ["piravel"]' in (tmp_path / "notes" / "pyproject.toml").read_text()
+
+
+def test_new_rejects_an_unknown_database(tmp_path):
+    a, out, err = make()
+    assert a.run(["new", "shop", "--path", str(tmp_path), "--database", "oracle", "--no-install", "--no-git"]) == 1
