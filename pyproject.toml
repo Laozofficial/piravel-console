@@ -3,14 +3,14 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "piravel-console"
-version = "0.0.1"
-description = "The command framework and `piravel` executable behind the Piravel framework."
+name = "venom-console"
+version = "0.0.2"
+description = "The command framework and `venom` executable behind the Venom framework."
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.11"
-authors = [{ name = "Piravel Contributors" }]
-keywords = ["piravel", "laravel", "cli", "console", "artisan"]
+authors = [{ name = "Venom Contributors" }]
+keywords = ["venom", "laravel", "cli", "console", "artisan"]
 classifiers = [
   "Development Status :: 2 - Pre-Alpha",
   "Environment :: Console",
@@ -27,17 +27,17 @@ dependencies = []
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
-piravel = "piravel_console.application:main"
+venom = "venom_console.application:main"
 
-[project.entry-points."piravel.commands"]
-new = "piravel_console.commands.new:NewCommand"
+[project.entry-points."venom.commands"]
+new = "venom_console.commands.new:NewCommand"
 
 [project.urls]
-Homepage = "https://github.com/Laozofficial/piravel-console"
-Framework = "https://github.com/Laozofficial/piravel"
+Homepage = "https://github.com/Laozofficial/venom-console"
+Framework = "https://github.com/Laozofficial/venom"
 
 [tool.hatch.build.targets.wheel]
-packages = ["piravel_console"]
+packages = ["venom_console"]
 
 [tool.ruff]
 line-length = 100

@@ -1,6 +1,6 @@
-"""piravel-console: the command framework behind Piravel.
+"""venom-console: the command framework behind Venom.
 
-    from piravel_console import Command
+    from venom_console import Command
 
     class Greet(Command):
         signature = 'greet {name} {--shout}'
@@ -10,9 +10,9 @@
             this.info(f"Hello, {this.argument('name')}")
 """
 
-from piravel_console.application import Application
-from piravel_console.command import Command
-from piravel_console.signature import Signature
+from venom_console.application import Application
+from venom_console.command import Command
+from venom_console.signature import Signature
 
 __version__ = "0.0.1"
 

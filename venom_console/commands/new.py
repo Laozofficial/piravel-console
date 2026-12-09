@@ -1,4 +1,4 @@
-"""`piravel new <name>`: create a project before any framework is installed.
+"""`venom new <name>`: create a project before any framework is installed.
 
 Laravel's `laravel new`. It makes the folder, writes a starter skeleton, creates a
 virtual environment, installs the framework into it and initialises git. The user
@@ -16,7 +16,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from piravel_console.command import Command
+from venom_console.command import Command
 
 _NAME = re.compile(r"^[A-Za-z][A-Za-z0-9_-]*$")
 
@@ -27,11 +27,11 @@ class NewCommand(Command):
         " {--path= : Create the project inside this folder instead of the current one}"
         " {--database= : The database the app will use: sqlite, mysql, mariadb or pgsql}"
         " {--no-interaction : Never ask questions; take the defaults}"
-        " {--no-install : Skip creating the virtual environment and installing piravel}"
+        " {--no-install : Skip creating the virtual environment and installing venom}"
         " {--no-git : Skip git init}"
         " {--force : Create even if the folder already exists and is not empty}"
     )
-    description = "Create a new Piravel project"
+    description = "Create a new Venom project"
 
     def handle(this) -> int:
         name = this.argument("name")
@@ -44,7 +44,7 @@ class NewCommand(Command):
 
         database = this._chooseDatabase()
 
-        this.info(f"Creating a new Piravel project in {target}")
+        this.info(f"Creating a new Venom project in {target}")
         this.newLine()
         _writeSkeleton(target, name, database)
         this.line("  Skeleton written")
@@ -58,7 +58,7 @@ class NewCommand(Command):
         this.newLine()
         this.info("Done. Next steps:")
         this.line(f"  cd {name}")
-        this.line("  piravel serve")
+        this.line("  venom serve")
         return 0
 
     def _chooseDatabase(this) -> str:
@@ -67,7 +67,7 @@ class NewCommand(Command):
         asked = (this.option("database") or "").strip().lower()
         if asked:
             if asked not in DATABASES:
-                this.fail(f"\"{asked}\" is not a database Piravel knows. Choose one of: {', '.join(DATABASES)}.")
+                this.fail(f"\"{asked}\" is not a database Venom knows. Choose one of: {', '.join(DATABASES)}.")
             return asked
         if this.option("no-interaction") or not sys.stdin.isatty():
             return "sqlite"
@@ -93,7 +93,7 @@ class NewCommand(Command):
             result = subprocess.run([str(python), "-m", "pip", "install", "--quiet", *fromGithub],
                                     capture_output=True, text=True)
         if result.returncode != 0:
-            this.warn("  Could not install piravel into the new environment yet.")
+            this.warn("  Could not install venom into the new environment yet.")
             this.line("  Run this inside the project when you are ready:")
             this.line(f"    {python} -m pip install {' '.join(requirements)}")
 
@@ -106,7 +106,7 @@ class NewCommand(Command):
         subprocess.run(["git", "init", "-q", "-b", "main", str(target)], check=False)
 
 
-# The databases `piravel new` offers. `extra` is the piravel extra that brings the driver;
+# The databases `venom new` offers. `extra` is the venom extra that brings the driver;
 # SQLite ships with Python, so it has none.
 DATABASES = {
     "sqlite": {"label": "SQLite", "extra": None, "port": None},
@@ -117,7 +117,7 @@ DATABASES = {
 
 
 # Config files that mirror Laravel's, so every option is visible from day one.
-CACHE_CONFIG = '''from piravel import env
+CACHE_CONFIG = '''from venom import env
 
 config = {
     # The store Cache.get / Cache.put use when none is named: array, database, file, redis or null.
@@ -135,10 +135,10 @@ config = {
 }
 '''
 
-QUEUE_CONFIG = '''from piravel import env
+QUEUE_CONFIG = '''from venom import env
 
 config = {
-    # sync runs jobs right away; database and redis need `piravel queue:work` running.
+    # sync runs jobs right away; database and redis need `venom queue:work` running.
     'default': env('QUEUE_CONNECTION', 'sync'),
     'connections': {
         'sync': {'driver': 'sync'},
@@ -148,12 +148,12 @@ config = {
                   'block_for': None, 'after_commit': False},
         'null': {'driver': 'null'},
     },
-    # Where jobs that ran out of tries are kept. `piravel queue:failed` lists them.
+    # Where jobs that ran out of tries are kept. `venom queue:failed` lists them.
     'failed': {'driver': 'database', 'database': env('DB_CONNECTION'), 'table': 'failed_jobs'},
 }
 '''
 
-FILESYSTEMS_CONFIG = '''from piravel import env
+FILESYSTEMS_CONFIG = '''from venom import env
 
 config = {
     # The disk Storage.put / Storage.get use when none is named.
@@ -166,7 +166,7 @@ config = {
                'region': env('AWS_DEFAULT_REGION', 'us-east-1'), 'bucket': env('AWS_BUCKET'), 'url': env('AWS_URL'),
                'endpoint': env('AWS_ENDPOINT'), 'use_path_style_endpoint': False, 'throw': False},
     },
-    # `piravel storage:link` creates these links, so files on the public disk are reachable from the web.
+    # `venom storage:link` creates these links, so files on the public disk are reachable from the web.
     'links': {'public/storage': 'storage/app/public'},
 }
 '''
@@ -179,8 +179,8 @@ translations = {
 '''
 
 
-USER_MODEL = '''from piravel import Authenticatable, HasApiTokens, MustVerifyEmail
-from snakeorm import HasFactory, Model
+USER_MODEL = '''from venom import Authenticatable, HasApiTokens, MustVerifyEmail
+from venomorm import HasFactory, Model
 
 
 class User(HasFactory, Model, Authenticatable, HasApiTokens, MustVerifyEmail):
@@ -188,7 +188,7 @@ class User(HasFactory, Model, Authenticatable, HasApiTokens, MustVerifyEmail):
     hidden = ['password', 'remember_token']
     casts = {'email_verified_at': 'datetime'}
 
-    # Relationships are class attributes. Add `from snakeorm import HasMany` (and the rest) to use them:
+    # Relationships are class attributes. Add `from venomorm import HasMany` (and the rest) to use them:
     #
     # posts      = HasMany('Post')                     # posts.user_id
     # profile    = HasOne('Profile')                   # profiles.user_id
@@ -202,8 +202,8 @@ class User(HasFactory, Model, Authenticatable, HasApiTokens, MustVerifyEmail):
     # user.posts().create({...}) or user.posts().where('published', True).get().
 '''
 
-USER_FACTORY = '''from piravel import Hash, Str, now
-from snakeorm import Factory, fake
+USER_FACTORY = '''from venom import Hash, Str, now
+from venomorm import Factory, fake
 
 
 class UserFactory(Factory):
@@ -228,15 +228,15 @@ class UserFactory(Factory):
         return this.state({'email_verified_at': None})
 '''
 
-DATABASE_SEEDER = '''from piravel import public
-from snakeorm import Seeder
+DATABASE_SEEDER = '''from venom import public
+from venomorm import Seeder
 from app.Models import User
 
 
 class DatabaseSeeder(Seeder):
     @public
     def run(this):
-        """Seed the application's database: piravel db:seed"""
+        """Seed the application's database: venom db:seed"""
         # User.factory().count(10).create()
 
         User.factory().create({
@@ -247,16 +247,17 @@ class DatabaseSeeder(Seeder):
 
 
 def _requirements(database: str) -> list[str]:
-    """Piravel, and SnakeORM with the driver for the database picked. SnakeORM is the app's own
-    dependency, listed next to the framework, because Piravel's core works with any ORM
-    (piravel's docs/design.md, section 16)."""
+    """Venom, and VenomORM with the driver for the database picked. VenomORM is the app's own
+    dependency, listed next to the framework, because Venom's core works with any ORM
+    (venom's docs/design.md, section 16)."""
     extra = DATABASES[database]["extra"]
-    snakeorm = f"snakeorm[{extra}]" if extra else "snakeorm"
-    return [f"piravel{RELEASE_LINE}", f"{snakeorm}{RELEASE_LINE}"]
+    # VenomORM installs as venom-orm and is imported as venomorm.
+    orm = f"venom-orm[{extra}]" if extra else "venom-orm"
+    return [f"venom-framework{RELEASE_LINE}", f"{orm}{RELEASE_LINE}"]
 
 
 def _dependencyList(database: str) -> str:
-    """The requirements as pyproject.toml writes them: "piravel>=0.0.1,<0.1", "snakeorm[mysql]>=0.0.1,<0.1"."""
+    """The requirements as pyproject.toml writes them: "venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"."""
     return ", ".join(f'"{requirement}"' for requirement in _requirements(database))
 
 
@@ -266,8 +267,10 @@ GITHUB = "https://github.com/Laozofficial"
 RELEASE_LINE = ">=0.0.1,<0.1"
 # A GitHub install takes the maintained branch of that line, not main.
 RELEASE_BRANCH = "0.x"
+# Repositories whose PyPI name differs from the repository name.
+DISTRIBUTIONS = {"venom": "venom-framework"}
 # Order matters to nobody but the reader: the framework last, after what it depends on.
-_PACKAGES = ["piravel-console", "snakeorm", "piravel-blade", "piravel-auth", "piravel-validation", "piravel"]
+_PACKAGES = ["venom-console", "venom-orm", "venom-fang", "venom-auth", "venom-validator", "venom"]
 
 
 def _githubRequirements(database: str) -> list[str]:
@@ -275,7 +278,8 @@ def _githubRequirements(database: str) -> list[str]:
     extra = DATABASES[database]["extra"]
     requirements = []
     for package in _PACKAGES:
-        withExtra = f"{package}[{extra}]" if extra and package == "snakeorm" else package
+        distribution = DISTRIBUTIONS.get(package, package)
+        withExtra = f"{distribution}[{extra}]" if extra and package == "venom-orm" else distribution
         requirements.append(f"{withExtra} @ git+{GITHUB}/{package}.git@{RELEASE_BRANCH}")
     return requirements
 
@@ -339,7 +343,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
     )
     packageName = name.lower().replace("_", "-")
     files = {
-        "README.md": f"# {name}\n\nA Piravel application.\n\n```\npiravel serve\n```\n",
+        "README.md": f"# {name}\n\nA Venom application.\n\n```\nvenom serve\n```\n",
         ".gitignore": (
             ".venv/\n__pycache__/\n*.py[cod]\n.env\n.env.backup\n*.sqlite\n"
             "storage/app/*\n!storage/app/public/\nstorage/framework/cache/*\nstorage/framework/sessions/*\n"
@@ -363,30 +367,30 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
         ),
         "app/__init__.py": "\"\"\"Your application's code. Every folder below is a Python package, so `from app.Models import User` works.\"\"\"\n",
         "app/Console/__init__.py": "\"\"\"Console code: commands live in Commands/.\"\"\"\n",
-        "app/Console/Commands/__init__.py": "\"\"\"Class-based console commands, found automatically. Create one with `piravel make:command SendEmails`.\"\"\"\n",
+        "app/Console/Commands/__init__.py": "\"\"\"Class-based console commands, found automatically. Create one with `venom make:command SendEmails`.\"\"\"\n",
         "app/Http/__init__.py": "\"\"\"Everything that handles a web request: controllers, middleware, form requests, API resources.\"\"\"\n",
-        "app/Http/Controllers/__init__.py": "\"\"\"Controllers group the actions of one resource. Create one with `piravel make:controller PostController`.\"\"\"\n",
+        "app/Http/Controllers/__init__.py": "\"\"\"Controllers group the actions of one resource. Create one with `venom make:controller PostController`.\"\"\"\n",
         "app/Http/Controllers/Controller.py": (
-            "from piravel import Controller as BaseController\n\n\n"
+            "from venom import Controller as BaseController\n\n\n"
             "class Controller(BaseController):\n"
             "    \"\"\"Every controller in this app extends this one. Shared helpers go here.\"\"\"\n"
         ),
-        "app/Http/Middleware/__init__.py": "\"\"\"Middleware runs before and after an action. Create one with `piravel make:middleware EnsureTokenIsValid`.\"\"\"\n",
-        "app/Http/Requests/__init__.py": "\"\"\"Form requests validate input before the action runs. Create one with `piravel make:request StorePostRequest`.\"\"\"\n",
-        "app/Http/Resources/__init__.py": "\"\"\"API resources shape a model into JSON. Create one with `piravel make:resource PostResource`.\"\"\"\n",
+        "app/Http/Middleware/__init__.py": "\"\"\"Middleware runs before and after an action. Create one with `venom make:middleware EnsureTokenIsValid`.\"\"\"\n",
+        "app/Http/Requests/__init__.py": "\"\"\"Form requests validate input before the action runs. Create one with `venom make:request StorePostRequest`.\"\"\"\n",
+        "app/Http/Resources/__init__.py": "\"\"\"API resources shape a model into JSON. Create one with `venom make:resource PostResource`.\"\"\"\n",
         "app/Models/__init__.py": (
-            "\"\"\"Eloquent-style models. Create one with `piravel make:model Post -mf` (with a migration and factory).\n\n"
+            "\"\"\"Eloquent-style models. Create one with `venom make:model Post -mf` (with a migration and factory).\n\n"
             "Each model is imported here, so `from app.Models import User` works.\n\"\"\"\n\n"
             "from .User import User\n"
         ),
         "app/Models/User.py": USER_MODEL,
-        "app/Policies/__init__.py": "\"\"\"Policies decide who may do what to a model. Create one with `piravel make:policy PostPolicy --model=Post`.\"\"\"\n",
+        "app/Policies/__init__.py": "\"\"\"Policies decide who may do what to a model. Create one with `venom make:policy PostPolicy --model=Post`.\"\"\"\n",
         "app/Providers/__init__.py": (
             "\"\"\"Service providers register and boot the application's services.\"\"\"\n\n"
             "from .AppServiceProvider import AppServiceProvider\n"
         ),
         "app/Providers/AppServiceProvider.py": (
-            "from piravel import ServiceProvider, public\n\n\n"
+            "from venom import ServiceProvider, public\n\n\n"
             "class AppServiceProvider(ServiceProvider):\n"
             "    @public\n"
             "    def register(this):\n"
@@ -399,17 +403,17 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
         ),
         "bootstrap/__init__.py": "\"\"\"Starts the application. app.py builds it; providers.py lists the service providers.\"\"\"\n",
         "bootstrap/app.py": (
-            "\"\"\"Build the application. `piravel serve` and public/index.py both start here.\"\"\"\n\n"
+            "\"\"\"Build the application. `venom serve` and public/index.py both start here.\"\"\"\n\n"
             "from pathlib import Path\n\n"
-            "from piravel import Application\n\n"
+            "from venom import Application\n\n"
             "app = Application(Path(__file__).resolve().parent.parent)\n"
         ),
         "bootstrap/providers.py": (
             "\"\"\"Service providers to load, in order.\n\n"
-            "Installed packages add their own first, as Laravel's package discovery does: snakeorm brings\n"
-            "snakeorm.piravel.DatabaseServiceProvider, which connects config/database.py. To use another ORM,\n"
-            "turn it off and list that ORM's provider here: dontDiscover = ['snakeorm']\n"
-            "(make:model, make:migration and the other ORM generators write SnakeORM code, so they stop working)\n"
+            "Installed packages add their own first, as Laravel's package discovery does: venomorm brings\n"
+            "venomorm.venom.DatabaseServiceProvider, which connects config/database.py. To use another ORM,\n"
+            "turn it off and list that ORM's provider here: dontDiscover = ['venomorm']\n"
+            "(make:model, make:migration and the other ORM generators write VenomORM code, so they stop working)\n"
             "\"\"\"\n\n"
             "providers = [\n"
             "    'app.Providers.AppServiceProvider',\n"
@@ -418,9 +422,9 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
         "bootstrap/cache/.gitignore": "*\n!.gitignore\n",
         "config/__init__.py": "\"\"\"Configuration. Each file holds a dict named `config`; read a value with config('app.name').\"\"\"\n",
         "config/app.py": (
-            "from piravel import env\n\n"
+            "from venom import env\n\n"
             "config = {\n"
-            "    'name': env('APP_NAME', 'Piravel'),\n"
+            "    'name': env('APP_NAME', 'Venom'),\n"
             "    'env': env('APP_ENV', 'production'),\n"
             "    'debug': env('APP_DEBUG', False),\n"
             "    'url': env('APP_URL', 'http://localhost'),\n"
@@ -430,7 +434,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "}\n"
         ),
         "config/auth.py": (
-            "from piravel import env\n\n"
+            "from venom import env\n\n"
             "config = {\n"
             "    'defaults': {'guard': env('AUTH_GUARD', 'web'), 'passwords': 'users'},\n"
             "    # Guard drivers: session, token, sanctum, jwt, passport, jwks, oidc, workos, auth0, clerk,\n"
@@ -449,8 +453,8 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "}\n"
         ),
         "config/hashing.py": (
-            "from piravel import env\n\n"
-            "# pbkdf2 needs nothing installed; bcrypt and argon2 come from piravel-auth[bcrypt] / [argon2].\n"
+            "from venom import env\n\n"
+            "# pbkdf2 needs nothing installed; bcrypt and argon2 come from venom-auth[bcrypt] / [argon2].\n"
             "config = {\n"
             "    'driver': env('HASH_DRIVER', 'pbkdf2'),\n"
             "    'pbkdf2': {'iterations': env('PBKDF2_ITERATIONS', 600000)},\n"
@@ -459,7 +463,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "}\n"
         ),
         "config/session.py": (
-            "from piravel import env\n\n"
+            "from venom import env\n\n"
             "config = {\n"
             "    'driver': env('SESSION_DRIVER', 'file'),  # file, cookie, database or array\n"
             "    'lifetime': env('SESSION_LIFETIME', 120),\n"
@@ -477,7 +481,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "}\n"
         ),
         "config/services.py": (
-            "from piravel import env\n\n"
+            "from venom import env\n\n"
             "# Third-party credentials. Socialite reads its providers from here: Socialite.driver('github').\n"
             "config = {\n"
             "    'github': {\n"
@@ -493,7 +497,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "}\n"
         ),
         "config/mail.py": (
-            "from piravel import env\n"
+            "from venom import env\n"
             "\n"
             "# Laravel's config/mail.php. MAIL_MAILER picks the mailer; log keeps every message in storage/logs.\n"
             "config = {\n"
@@ -521,12 +525,12 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "        'address': env('MAIL_FROM_ADDRESS', 'hello@example.com'),\n"
             "        'name': env('MAIL_FROM_NAME', 'Example'),\n"
             "    },\n"
-            "    # Markdown mail: the theme and where published components live (piravel mail:publish)\n"
+            "    # Markdown mail: the theme and where published components live (venom mail:publish)\n"
             "    'markdown': {'theme': 'default', 'paths': []},\n"
             "}\n"
         ),
         "config/database.py": (
-            "from piravel import env\n\n"
+            "from venom import env\n\n"
             "config = {\n"
             "    'default': env('DB_CONNECTION', 'sqlite'),\n"
             "    'connections': {\n"
@@ -538,7 +542,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "            'driver': 'mysql',\n"
             "            'host': env('DB_HOST', '127.0.0.1'),\n"
             "            'port': env('DB_PORT', '3306'),\n"
-            "            'database': env('DB_DATABASE', 'piravel'),\n"
+            "            'database': env('DB_DATABASE', 'venom'),\n"
             "            'username': env('DB_USERNAME', 'root'),\n"
             "            'password': env('DB_PASSWORD', ''),\n"
             "        },\n"
@@ -546,7 +550,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "            'driver': 'mariadb',\n"
             "            'host': env('DB_HOST', '127.0.0.1'),\n"
             "            'port': env('DB_PORT', '3306'),\n"
-            "            'database': env('DB_DATABASE', 'piravel'),\n"
+            "            'database': env('DB_DATABASE', 'venom'),\n"
             "            'username': env('DB_USERNAME', 'root'),\n"
             "            'password': env('DB_PASSWORD', ''),\n"
             "        },\n"
@@ -554,7 +558,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "            'driver': 'pgsql',\n"
             "            'host': env('DB_HOST', '127.0.0.1'),\n"
             "            'port': env('DB_PORT', '5432'),\n"
-            "            'database': env('DB_DATABASE', 'piravel'),\n"
+            "            'database': env('DB_DATABASE', 'venom'),\n"
             "            'username': env('DB_USERNAME', 'postgres'),\n"
             "            'password': env('DB_PASSWORD', ''),\n"
             "        },\n"
@@ -562,24 +566,24 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "}\n"
         ),
         "config/logging.py": (
-            "from piravel import env\n\n"
+            "from venom import env\n\n"
             "config = {\n"
             "    'default': env('LOG_CHANNEL', 'stack'),\n"
             "    'channels': {\n"
             "        'stack': {'driver': 'stack', 'channels': ['single']},\n"
-            "        'single': {'driver': 'single', 'path': 'storage/logs/piravel.log', 'level': env('LOG_LEVEL', 'debug')},\n"
+            "        'single': {'driver': 'single', 'path': 'storage/logs/venom.log', 'level': env('LOG_LEVEL', 'debug')},\n"
             "    },\n"
             "}\n"
         ),
         "database/__init__.py": "\"\"\"Migrations, factories and seeders.\"\"\"\n",
         "database/factories/__init__.py": (
             "\"\"\"Model factories: fake records for seeders and tests. User.factory() finds UserFactory here.\n\n"
-            "Create one with `piravel make:factory PostFactory`.\n\"\"\"\n"
+            "Create one with `venom make:factory PostFactory`.\n\"\"\"\n"
         ),
         "database/factories/UserFactory.py": USER_FACTORY,
         "database/migrations/.gitkeep": "",
         "database/migrations/0001_01_01_000000_create_users_table.py": (
-            "from snakeorm import Migration, Schema\n\n\n"
+            "from venomorm import Migration, Schema\n\n\n"
             "class CreateUsersTable(Migration):\n"
             "    def up(this):\n"
             "        with Schema.create('users') as table:\n"
@@ -606,7 +610,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "        Schema.dropIfExists('password_reset_tokens')\n"
             "        Schema.dropIfExists('users')\n"
         ),
-        "database/seeders/__init__.py": "\"\"\"Seeders fill the database with data. Run them with `piravel db:seed`.\"\"\"\n",
+        "database/seeders/__init__.py": "\"\"\"Seeders fill the database with data. Run them with `venom db:seed`.\"\"\"\n",
         "database/seeders/DatabaseSeeder.py": DATABASE_SEEDER,
         "config/cache.py": CACHE_CONFIG,
         "config/queue.py": QUEUE_CONFIG,
@@ -619,15 +623,15 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "    app          ASGI, for uvicorn: uvicorn public.index:app\n"
             "    application  WSGI, for Apache mod_wsgi, Passenger and gunicorn\n"
             "\"\"\"\n\n"
-            "from bootstrap.app import app as piravelApp\n\n"
-            "app = piravelApp.asgi()\n"
-            "application = piravelApp.wsgi()\n"
+            "from bootstrap.app import app as venomApp\n\n"
+            "app = venomApp.asgi()\n"
+            "application = venomApp.wsgi()\n"
         ),
         "public/favicon.ico": "",
         "passenger_wsgi.py": (
             "\"\"\"Entry point for Passenger: cPanel's \"Setup Python App\", Plesk and Apache with Passenger.\n\n"
             "Point the hosting panel's Python app at this folder; Passenger imports `application` from here.\n"
-            "Plain Apache without Passenger: run `piravel install:apache` on the server instead.\n"
+            "Plain Apache without Passenger: run `venom install:apache` on the server instead.\n"
             "\"\"\"\n\n"
             "import sys\n"
             "from pathlib import Path\n\n"
@@ -642,35 +646,35 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
         "public/robots.txt": "User-agent: *\nDisallow:\n",
         "resources/css/app.css": "",
         "resources/js/app.js": "",
-        "resources/views/welcome.blade.html": (
+        "resources/views/welcome.fang.html": (
             "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n"
             "  <title>{{ $appName }}</title>\n</head>\n<body>\n"
-            "  <h1>{{ $appName }}</h1>\n  <p>Your Piravel app is running.</p>\n</body>\n</html>\n"
+            "  <h1>{{ $appName }}</h1>\n  <p>Your Venom app is running.</p>\n</body>\n</html>\n"
         ),
         "routes/__init__.py": "\"\"\"Routes: web.py for pages, api.py for /api, console.py for closure commands and the schedule.\"\"\"\n",
         "routes/web.py": (
-            "from piravel import Route, view\n\n\n"
+            "from venom import Route, view\n\n\n"
             "@Route.get('/')\n"
             "def welcome():\n"
             "    return view('welcome')\n"
         ),
         "routes/api.py": (
-            "from piravel import Route\n\n"
+            "from venom import Route\n\n"
             "# Every route in this file is prefixed with /api and uses the api middleware group.\n\n\n"
             "@Route.get('/ping')\n"
             "def ping():\n"
             "    return {'pong': True}\n"
         ),
         "routes/console.py": (
-            "from piravel import Artisan\n\n\n"
-            "# Closure commands. Class-based ones live in app/Console/Commands (piravel make:command).\n"
+            "from venom import Artisan\n\n\n"
+            "# Closure commands. Class-based ones live in app/Console/Commands (venom make:command).\n"
             "@Artisan.command('inspire')\n"
             "def inspire(command):\n"
             "    command.comment('Simplicity is the ultimate sophistication.')\n\n\n"
-            "# Scheduled tasks run when cron calls `piravel schedule:run` once a minute\n"
-            "# (or while `piravel schedule:work` is running in development). Uncomment to try:\n"
+            "# Scheduled tasks run when cron calls `venom schedule:run` once a minute\n"
+            "# (or while `venom schedule:work` is running in development). Uncomment to try:\n"
             "#\n"
-            "# from piravel import Schedule\n"
+            "# from venom import Schedule\n"
             "#\n"
             "# Schedule.command('inspire').hourly()\n"
         ),
@@ -683,7 +687,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
         "tests/__init__.py": "\"\"\"Tests, run with `pytest`. Feature/ tests make requests to the app; Unit/ tests check one piece alone.\"\"\"\n",
         "tests/Feature/__init__.py": "\"\"\"Feature tests: requests to the application and the responses it gives.\"\"\"\n",
         "tests/Feature/ExampleTest.py": (
-            "from piravel.testing import TestCase\n\n\n"
+            "from venom.testing import TestCase\n\n\n"
             "class ExampleTest(TestCase):\n"
             "    def test_the_application_returns_a_successful_response(this):\n"
             "        response = this.get('/')\n"
@@ -691,7 +695,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
         ),
         "tests/Unit/__init__.py": "\"\"\"Unit tests: one class or function at a time.\"\"\"\n",
         "tests/Unit/ExampleTest.py": (
-            "from piravel.testing import TestCase\n\n\n"
+            "from venom.testing import TestCase\n\n\n"
             "class ExampleTest(TestCase):\n"
             "    def test_that_true_is_true(this):\n"
             "        this.assertTrue(True)\n"

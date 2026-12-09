@@ -1,6 +1,6 @@
 import pytest
 
-from piravel_console import Signature
+from venom_console import Signature
 
 
 def test_parses_name_arguments_and_options():

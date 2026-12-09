@@ -5,11 +5,11 @@ from __future__ import annotations
 import difflib
 from typing import TYPE_CHECKING, Any
 
-from piravel_console.output import Output
-from piravel_console.signature import Signature
+from venom_console.output import Output
+from venom_console.signature import Signature
 
 if TYPE_CHECKING:
-    from piravel_console.application import Application
+    from venom_console.application import Application
 
 
 class CommandError(Exception):
