@@ -179,7 +179,8 @@ translations = {
 '''
 
 
-USER_MODEL = '''from piravel import Authenticatable, HasApiTokens, HasFactory, Model, MustVerifyEmail
+USER_MODEL = '''from piravel import Authenticatable, HasApiTokens, MustVerifyEmail
+from snakeorm import HasFactory, Model
 
 
 class User(HasFactory, Model, Authenticatable, HasApiTokens, MustVerifyEmail):
@@ -187,7 +188,7 @@ class User(HasFactory, Model, Authenticatable, HasApiTokens, MustVerifyEmail):
     hidden = ['password', 'remember_token']
     casts = {'email_verified_at': 'datetime'}
 
-    # Relationships are class attributes. Add `from piravel import HasMany` (and the rest) to use them:
+    # Relationships are class attributes. Add `from snakeorm import HasMany` (and the rest) to use them:
     #
     # posts      = HasMany('Post')                     # posts.user_id
     # profile    = HasOne('Profile')                   # profiles.user_id
@@ -201,7 +202,8 @@ class User(HasFactory, Model, Authenticatable, HasApiTokens, MustVerifyEmail):
     # user.posts().create({...}) or user.posts().where('published', True).get().
 '''
 
-USER_FACTORY = '''from piravel import Factory, Hash, Str, fake, now
+USER_FACTORY = '''from piravel import Hash, Str, now
+from snakeorm import Factory, fake
 
 
 class UserFactory(Factory):
@@ -226,7 +228,8 @@ class UserFactory(Factory):
         return this.state({'email_verified_at': None})
 '''
 
-DATABASE_SEEDER = '''from piravel import Seeder, public
+DATABASE_SEEDER = '''from piravel import public
+from snakeorm import Seeder
 from app.Models import User
 
 
@@ -244,8 +247,10 @@ class DatabaseSeeder(Seeder):
 
 
 def _requirement(database: str) -> str:
+    """Piravel with SnakeORM, its default ORM, and the driver for the database picked. The ORM is an
+    extra because any other can take its place (piravel's docs/design.md, section 16)."""
     extra = DATABASES[database]["extra"]
-    return f"piravel[{extra}]" if extra else "piravel"
+    return f"piravel[{extra}]" if extra else "piravel[snakeorm]"
 
 
 GITHUB = "https://github.com/Laozofficial"
@@ -388,7 +393,11 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "app = Application(Path(__file__).resolve().parent.parent)\n"
         ),
         "bootstrap/providers.py": (
-            "\"\"\"Service providers to load, in order.\"\"\"\n\n"
+            "\"\"\"Service providers to load, in order.\n\n"
+            "Installed packages add their own first, as Laravel's package discovery does: snakeorm brings\n"
+            "snakeorm.piravel.DatabaseServiceProvider, which connects config/database.py. To use another ORM,\n"
+            "turn it off and list that ORM's provider here: dontDiscover = ['snakeorm']\n"
+            "\"\"\"\n\n"
             "providers = [\n"
             "    'app.Providers.AppServiceProvider',\n"
             "]\n"
@@ -557,7 +566,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
         "database/factories/UserFactory.py": USER_FACTORY,
         "database/migrations/.gitkeep": "",
         "database/migrations/0001_01_01_000000_create_users_table.py": (
-            "from piravel import Migration, Schema\n\n\n"
+            "from snakeorm import Migration, Schema\n\n\n"
             "class CreateUsersTable(Migration):\n"
             "    def up(this):\n"
             "        with Schema.create('users') as table:\n"
