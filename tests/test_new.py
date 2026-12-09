@@ -1,9 +1,9 @@
 import re
 import io
 
-from piravel_console import Application
-from piravel_console.commands.new import NewCommand
-from piravel_console.output import Output
+from venom_console import Application
+from venom_console.commands.new import NewCommand
+from venom_console.output import Output
 
 
 def make():
@@ -25,7 +25,7 @@ def test_new_writes_the_skeleton(tmp_path):
         "config/app.py", "config/database.py", "config/auth.py", "config/session.py", "config/hashing.py",
         "config/services.py", "app/Models/User.py", "database/migrations/.gitkeep",
         "database/migrations/0001_01_01_000000_create_users_table.py",
-        "database/seeders/DatabaseSeeder.py", "public/index.py", "resources/views/welcome.blade.html",
+        "database/seeders/DatabaseSeeder.py", "public/index.py", "resources/views/welcome.fang.html",
         "routes/web.py", "routes/api.py", "routes/console.py", "storage/logs/.gitignore",
         "tests/Feature/ExampleTest.py", "tests/Unit/ExampleTest.py", ".env", ".env.example", "pyproject.toml",
     ]
@@ -57,7 +57,7 @@ def test_new_database_option_writes_env_and_dependency(tmp_path):
     assert code == 0
     env = (tmp_path / "shop" / ".env").read_text()
     assert "DB_CONNECTION=mysql" in env and "DB_PORT=3306" in env and "DB_DATABASE=shop" in env
-    assert 'dependencies = ["piravel>=0.0.1,<0.1", "snakeorm[mysql]>=0.0.1,<0.1"]' in (tmp_path / "shop" / "pyproject.toml").read_text()
+    assert 'dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"]' in (tmp_path / "shop" / "pyproject.toml").read_text()
     assert "'mariadb': {" in (tmp_path / "shop" / "config" / "database.py").read_text()
 
 
@@ -66,7 +66,7 @@ def test_new_defaults_to_sqlite_without_a_terminal(tmp_path):
     assert a.run(["new", "notes", "--path", str(tmp_path), "--no-install", "--no-git"]) == 0
     env = (tmp_path / "notes" / ".env").read_text()
     assert "DB_CONNECTION=sqlite" in env and "DB_HOST" not in env
-    assert 'dependencies = ["piravel>=0.0.1,<0.1", "snakeorm>=0.0.1,<0.1"]' in (tmp_path / "notes" / "pyproject.toml").read_text()
+    assert 'dependencies = ["venom-framework>=0.0.1,<0.1", "venom-orm>=0.0.1,<0.1"]' in (tmp_path / "notes" / "pyproject.toml").read_text()
 
 
 def test_new_rejects_an_unknown_database(tmp_path):
@@ -83,7 +83,7 @@ def test_new_skeleton_reads_like_a_laravel_app(tmp_path):
     assert "lambda" not in web
     console = (root / "routes/console.py").read_text()
     # Nothing is imported that the file does not use
-    assert console.startswith("from piravel import Artisan\n") and "@Artisan.command('inspire')" in console
+    assert console.startswith("from venom import Artisan\n") and "@Artisan.command('inspire')" in console
     # No package file is left blank: each one says what its folder is for
     for packageFile in root.rglob("__init__.py"):
         assert packageFile.read_text().strip(), packageFile
@@ -96,14 +96,14 @@ def test_new_skeleton_reads_like_a_laravel_app(tmp_path):
     user = (root / "app/Models/User.py").read_text()
     assert "class User(HasFactory, Model" in user and "# posts      = HasMany('Post')" in user
     index = (root / "public/index.py").read_text()
-    assert "app = piravelApp.asgi()" in index and "application = piravelApp.wsgi()" in index
+    assert "app = venomApp.asgi()" in index and "application = venomApp.wsgi()" in index
 
 
 def test_github_requirements_keep_the_database_extra():
-    from piravel_console.commands.new import _githubRequirements
+    from venom_console.commands.new import _githubRequirements
 
     sqlite = _githubRequirements("sqlite")
-    assert sqlite[-1] == "piravel @ git+https://github.com/Laozofficial/piravel.git@0.x"
+    assert sqlite[-1] == "venom-framework @ git+https://github.com/Laozofficial/venom.git@0.x"
     mysql = _githubRequirements("mysql")
-    assert "piravel @ git+https://github.com/Laozofficial/piravel.git@0.x" in mysql
-    assert "snakeorm[mysql] @ git+https://github.com/Laozofficial/snakeorm.git@0.x" in mysql
+    assert "venom-framework @ git+https://github.com/Laozofficial/venom.git@0.x" in mysql
+    assert "venom-orm[mysql] @ git+https://github.com/Laozofficial/venom-orm.git@0.x" in mysql

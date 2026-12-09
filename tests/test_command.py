@@ -2,9 +2,9 @@ import io
 
 import pytest
 
-from piravel_console import Application, Command
-from piravel_console.command import CommandError
-from piravel_console.output import Output
+from venom_console import Application, Command
+from venom_console.command import CommandError
+from venom_console.output import Output
 
 
 class Greet(Command):

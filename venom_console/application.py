@@ -2,8 +2,8 @@
 
 Commands come from three places, in this order:
 1. classes passed to `Application.add()`
-2. the `piravel.commands` entry point group of every installed package
-3. the `piravel.command_providers` entry point group: callables given this application, so a
+2. the `venom.commands` entry point group of every installed package
+3. the `venom.command_providers` entry point group: callables given this application, so a
    framework can register whatever the current project defines (closure commands, app/Console/Commands)
 """
 
@@ -14,16 +14,16 @@ import sys
 from importlib.metadata import entry_points
 from typing import Iterable
 
-from piravel_console.command import Command, CommandError
-from piravel_console.output import Output
+from venom_console.command import Command, CommandError
+from venom_console.output import Output
 
-ENTRY_POINT_GROUP = "piravel.commands"
-PROVIDER_ENTRY_POINT_GROUP = "piravel.command_providers"
+ENTRY_POINT_GROUP = "venom.commands"
+PROVIDER_ENTRY_POINT_GROUP = "venom.command_providers"
 
 
 class Application:
-    def __init__(this, name: str = "Piravel", version: str = "", output: Output | None = None):
-        from piravel_console import __version__
+    def __init__(this, name: str = "Venom", version: str = "", output: Output | None = None):
+        from venom_console import __version__
 
         this.name = name
         this.version = version or __version__
@@ -113,7 +113,7 @@ class Application:
         visible = {name: command for name, command in this.commands().items() if not command.hidden}
         if not visible:
             out.line(out.style("No commands are installed.", "comment"))
-            out.line("  Install a project (pip install piravel) or run `piravel new <name>`.")
+            out.line("  Install a project (pip install venom) or run `venom new <name>`.")
             return
 
         # Commands group by their namespace, the part before the colon, like Artisan's list.
