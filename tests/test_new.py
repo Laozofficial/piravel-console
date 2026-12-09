@@ -72,3 +72,33 @@ def test_new_defaults_to_sqlite_without_a_terminal(tmp_path):
 def test_new_rejects_an_unknown_database(tmp_path):
     a, out, err = make()
     assert a.run(["new", "shop", "--path", str(tmp_path), "--database", "oracle", "--no-install", "--no-git"]) == 1
+
+
+def test_new_skeleton_reads_like_a_laravel_app(tmp_path):
+    a, _out, _err = make()
+    assert a.run(["new", "shop", "--path", str(tmp_path), "--no-install", "--no-git"]) == 0
+    root = tmp_path / "shop"
+    web = (root / "routes/web.py").read_text()
+    assert "@Route.get('/')\ndef welcome():\n    return view('welcome')" in web
+    assert "lambda" not in web
+    console = (root / "routes/console.py").read_text()
+    # Nothing is imported that the file does not use
+    assert console.startswith("from piravel import Artisan\n") and "@Artisan.command('inspire')" in console
+    # No package file is left blank: each one says what its folder is for
+    for packageFile in root.rglob("__init__.py"):
+        assert packageFile.read_text().strip(), packageFile
+    for relativePath in ["config/cache.py", "config/queue.py", "config/filesystems.py", "lang/en/messages.py",
+                         "passenger_wsgi.py", ".vscode/settings.json"]:
+        assert (root / relativePath).exists(), relativePath
+    index = (root / "public/index.py").read_text()
+    assert "app = piravelApp.asgi()" in index and "application = piravelApp.wsgi()" in index
+
+
+def test_github_requirements_keep_the_database_extra():
+    from piravel_console.commands.new import _githubRequirements
+
+    sqlite = _githubRequirements("sqlite")
+    assert sqlite[-1] == "piravel @ git+https://github.com/Laozofficial/piravel.git"
+    mysql = _githubRequirements("mysql")
+    assert "piravel[mysql] @ git+https://github.com/Laozofficial/piravel.git" in mysql
+    assert "snakeorm[mysql] @ git+https://github.com/Laozofficial/snakeorm.git" in mysql

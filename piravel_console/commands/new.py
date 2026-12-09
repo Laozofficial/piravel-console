@@ -87,6 +87,12 @@ class NewCommand(Command):
             capture_output=True, text=True,
         )
         if result.returncode != 0:
+            # Not on PyPI (yet, or from this network): install the same packages straight from GitHub
+            this.line("  Not on PyPI, installing from GitHub instead")
+            fromGithub = _githubRequirements(database)
+            result = subprocess.run([str(python), "-m", "pip", "install", "--quiet", *fromGithub],
+                                    capture_output=True, text=True)
+        if result.returncode != 0:
             this.warn("  Could not install piravel into the new environment yet.")
             this.line("  Run this inside the project when you are ready:")
             this.line(f"    {python} -m pip install {requirement}")
@@ -110,9 +116,87 @@ DATABASES = {
 }
 
 
+# Config files that mirror Laravel's, so every option is visible from day one.
+CACHE_CONFIG = '''from piravel import env
+
+config = {
+    # The store Cache.get / Cache.put use when none is named: array, database, file, redis or null.
+    'default': env('CACHE_STORE', 'file'),
+    'stores': {
+        'array': {'driver': 'array', 'serialize': False},
+        'database': {'driver': 'database', 'connection': env('DB_CACHE_CONNECTION'), 'table': 'cache',
+                     'lock_table': 'cache_locks'},
+        'file': {'driver': 'file', 'path': 'storage/framework/cache/data'},
+        'redis': {'driver': 'redis', 'connection': 'cache', 'lock_connection': 'default'},
+        'null': {'driver': 'null'},
+    },
+    # Prepended to every key, so two apps can share one Redis or cache table.
+    'prefix': env('CACHE_PREFIX', ''),
+}
+'''
+
+QUEUE_CONFIG = '''from piravel import env
+
+config = {
+    # sync runs jobs right away; database and redis need `piravel queue:work` running.
+    'default': env('QUEUE_CONNECTION', 'sync'),
+    'connections': {
+        'sync': {'driver': 'sync'},
+        'database': {'driver': 'database', 'connection': env('DB_QUEUE_CONNECTION'), 'table': 'jobs',
+                     'queue': 'default', 'retry_after': 90, 'after_commit': False},
+        'redis': {'driver': 'redis', 'connection': 'default', 'queue': 'default', 'retry_after': 90,
+                  'block_for': None, 'after_commit': False},
+        'null': {'driver': 'null'},
+    },
+    # Where jobs that ran out of tries are kept. `piravel queue:failed` lists them.
+    'failed': {'driver': 'database', 'database': env('DB_CONNECTION'), 'table': 'failed_jobs'},
+}
+'''
+
+FILESYSTEMS_CONFIG = '''from piravel import env
+
+config = {
+    # The disk Storage.put / Storage.get use when none is named.
+    'default': env('FILESYSTEM_DISK', 'local'),
+    'disks': {
+        'local': {'driver': 'local', 'root': 'storage/app/private', 'serve': True, 'throw': False},
+        'public': {'driver': 'local', 'root': 'storage/app/public', 'url': env('APP_URL', 'http://localhost:8000') + '/storage',
+                   'visibility': 'public', 'serve': True, 'throw': False},
+        's3': {'driver': 's3', 'key': env('AWS_ACCESS_KEY_ID'), 'secret': env('AWS_SECRET_ACCESS_KEY'),
+               'region': env('AWS_DEFAULT_REGION', 'us-east-1'), 'bucket': env('AWS_BUCKET'), 'url': env('AWS_URL'),
+               'endpoint': env('AWS_ENDPOINT'), 'use_path_style_endpoint': False, 'throw': False},
+    },
+    # `piravel storage:link` creates these links, so files on the public disk are reachable from the web.
+    'links': {'public/storage': 'storage/app/public'},
+}
+'''
+
+LANG_MESSAGES = '''# Translations for the `messages` group: __('messages.welcome', {'name': 'Ada'})
+translations = {
+    'welcome': 'Welcome, :name!',
+    'posts': '{0} No posts yet|{1} One post|[2,*] :count posts',
+}
+'''
+
+
 def _requirement(database: str) -> str:
     extra = DATABASES[database]["extra"]
     return f"piravel[{extra}]" if extra else "piravel"
+
+
+GITHUB = "https://github.com/Laozofficial"
+# Order matters to nobody but the reader: the framework last, after what it depends on.
+_PACKAGES = ["piravel-console", "snakeorm", "piravel-blade", "piravel-auth", "piravel-validation", "piravel"]
+
+
+def _githubRequirements(database: str) -> list[str]:
+    """The framework and its packages as pip direct references, with the database extra kept."""
+    extra = DATABASES[database]["extra"]
+    requirements = []
+    for package in _PACKAGES:
+        withExtra = f"{package}[{extra}]" if extra and package in ("snakeorm", "piravel") else package
+        requirements.append(f"{withExtra} @ git+{GITHUB}/{package}.git")
+    return requirements
 
 
 def _databaseEnv(database: str, name: str) -> str:
@@ -128,6 +212,11 @@ def _databaseEnv(database: str, name: str) -> str:
         f"DB_USERNAME={user}\n"
         "DB_PASSWORD=\n"
     )
+
+
+def _venvInterpreter() -> str:
+    """The virtual environment's Python, relative to the project, for the editor to pick up."""
+    return ".venv/Scripts/python.exe" if os.name == "nt" else ".venv/bin/python"
 
 
 def _venvPython(venv: Path) -> Path:
@@ -191,20 +280,24 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "testpaths = [\"tests\"]\n"
             "python_files = [\"*Test.py\", \"test_*.py\"]\n"
         ),
-        "app/__init__.py": "",
-        "app/Console/__init__.py": "",
-        "app/Console/Commands/__init__.py": "",
-        "app/Http/__init__.py": "",
-        "app/Http/Controllers/__init__.py": "",
+        "app/__init__.py": "\"\"\"Your application's code. Every folder below is a Python package, so `from app.Models import User` works.\"\"\"\n",
+        "app/Console/__init__.py": "\"\"\"Console code: commands live in Commands/.\"\"\"\n",
+        "app/Console/Commands/__init__.py": "\"\"\"Class-based console commands, found automatically. Create one with `piravel make:command SendEmails`.\"\"\"\n",
+        "app/Http/__init__.py": "\"\"\"Everything that handles a web request: controllers, middleware, form requests, API resources.\"\"\"\n",
+        "app/Http/Controllers/__init__.py": "\"\"\"Controllers group the actions of one resource. Create one with `piravel make:controller PostController`.\"\"\"\n",
         "app/Http/Controllers/Controller.py": (
             "from piravel import Controller as BaseController\n\n\n"
             "class Controller(BaseController):\n"
             "    \"\"\"Every controller in this app extends this one. Shared helpers go here.\"\"\"\n"
         ),
-        "app/Http/Middleware/__init__.py": "",
-        "app/Http/Requests/__init__.py": "",
-        "app/Http/Resources/__init__.py": "",
-        "app/Models/__init__.py": "from .User import User\n",
+        "app/Http/Middleware/__init__.py": "\"\"\"Middleware runs before and after an action. Create one with `piravel make:middleware EnsureTokenIsValid`.\"\"\"\n",
+        "app/Http/Requests/__init__.py": "\"\"\"Form requests validate input before the action runs. Create one with `piravel make:request StorePostRequest`.\"\"\"\n",
+        "app/Http/Resources/__init__.py": "\"\"\"API resources shape a model into JSON. Create one with `piravel make:resource PostResource`.\"\"\"\n",
+        "app/Models/__init__.py": (
+            "\"\"\"Eloquent-style models. Create one with `piravel make:model Post -mf` (with a migration and factory).\n\n"
+            "Each model is imported here, so `from app.Models import User` works.\n\"\"\"\n\n"
+            "from .User import User\n"
+        ),
         "app/Models/User.py": (
             "from piravel import Authenticatable, HasApiTokens, Model, MustVerifyEmail\n\n\n"
             "class User(Model, Authenticatable, HasApiTokens, MustVerifyEmail):\n"
@@ -212,8 +305,11 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "    hidden = ['password', 'remember_token']\n"
             "    casts = {'email_verified_at': 'datetime'}\n"
         ),
-        "app/Policies/__init__.py": "",
-        "app/Providers/__init__.py": "from .AppServiceProvider import AppServiceProvider\n",
+        "app/Policies/__init__.py": "\"\"\"Policies decide who may do what to a model. Create one with `piravel make:policy PostPolicy --model=Post`.\"\"\"\n",
+        "app/Providers/__init__.py": (
+            "\"\"\"Service providers register and boot the application's services.\"\"\"\n\n"
+            "from .AppServiceProvider import AppServiceProvider\n"
+        ),
         "app/Providers/AppServiceProvider.py": (
             "from piravel import ServiceProvider, public\n\n\n"
             "class AppServiceProvider(ServiceProvider):\n"
@@ -226,7 +322,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "        \"\"\"Runs once every provider is registered. Gates, observers and macros go here.\"\"\"\n"
             "        pass\n"
         ),
-        "bootstrap/__init__.py": "",
+        "bootstrap/__init__.py": "\"\"\"Starts the application. app.py builds it; providers.py lists the service providers.\"\"\"\n",
         "bootstrap/app.py": (
             "\"\"\"Build the application. `piravel serve` and public/index.py both start here.\"\"\"\n\n"
             "from pathlib import Path\n\n"
@@ -240,7 +336,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "]\n"
         ),
         "bootstrap/cache/.gitignore": "*\n!.gitignore\n",
-        "config/__init__.py": "",
+        "config/__init__.py": "\"\"\"Configuration. Each file holds a dict named `config`; read a value with config('app.name').\"\"\"\n",
         "config/app.py": (
             "from piravel import env\n\n"
             "config = {\n"
@@ -395,7 +491,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "    },\n"
             "}\n"
         ),
-        "database/__init__.py": "",
+        "database/__init__.py": "\"\"\"Migrations, factories and seeders.\"\"\"\n",
         "database/factories/.gitkeep": "",
         "database/migrations/.gitkeep": "",
         "database/migrations/0001_01_01_000000_create_users_table.py": (
@@ -426,7 +522,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "        Schema.dropIfExists('password_reset_tokens')\n"
             "        Schema.dropIfExists('users')\n"
         ),
-        "database/seeders/__init__.py": "",
+        "database/seeders/__init__.py": "\"\"\"Seeders fill the database with data. Run them with `piravel db:seed`.\"\"\"\n",
         "database/seeders/DatabaseSeeder.py": (
             "from piravel import Seeder, public\n\n\n"
             "class DatabaseSeeder(Seeder):\n"
@@ -435,16 +531,37 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "        \"\"\"Seed the application's database.\"\"\"\n"
             "        pass\n"
         ),
+        "config/cache.py": CACHE_CONFIG,
+        "config/queue.py": QUEUE_CONFIG,
+        "config/filesystems.py": FILESYSTEMS_CONFIG,
+        "lang/en/messages.py": LANG_MESSAGES,
         "database/.gitignore": "*.sqlite\n*.sqlite-journal\n",
-        "public/__init__.py": "",
+        "public/__init__.py": "\"\"\"The web root. index.py is the entry point; every other file here is served as it is.\"\"\"\n",
         "public/index.py": (
             "\"\"\"The HTTP entry point, like Laravel's public/index.php.\n\n"
-            "    uvicorn public.index:app\n"
+            "    app          ASGI, for uvicorn: uvicorn public.index:app\n"
+            "    application  WSGI, for Apache mod_wsgi, Passenger and gunicorn\n"
             "\"\"\"\n\n"
-            "from bootstrap.app import app as application\n\n"
-            "app = application.asgi()\n"
+            "from bootstrap.app import app as piravelApp\n\n"
+            "app = piravelApp.asgi()\n"
+            "application = piravelApp.wsgi()\n"
         ),
         "public/favicon.ico": "",
+        "passenger_wsgi.py": (
+            "\"\"\"Entry point for Passenger: cPanel's \"Setup Python App\", Plesk and Apache with Passenger.\n\n"
+            "Point the hosting panel's Python app at this folder; Passenger imports `application` from here.\n"
+            "Plain Apache without Passenger: run `piravel install:apache` on the server instead.\n"
+            "\"\"\"\n\n"
+            "import sys\n"
+            "from pathlib import Path\n\n"
+            "sys.path.insert(0, str(Path(__file__).resolve().parent))\n\n"
+            "from public.index import application  # noqa: E402\n"
+        ),
+        ".vscode/settings.json": (
+            "{\n"
+            f"    \"python.defaultInterpreterPath\": \"${{workspaceFolder}}/{_venvInterpreter()}\"\n"
+            "}\n"
+        ),
         "public/robots.txt": "User-agent: *\nDisallow:\n",
         "resources/css/app.css": "",
         "resources/js/app.js": "",
@@ -453,21 +570,31 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "  <title>{{ $appName }}</title>\n</head>\n<body>\n"
             "  <h1>{{ $appName }}</h1>\n  <p>Your Piravel app is running.</p>\n</body>\n</html>\n"
         ),
-        "routes/__init__.py": "",
+        "routes/__init__.py": "\"\"\"Routes: web.py for pages, api.py for /api, console.py for closure commands and the schedule.\"\"\"\n",
         "routes/web.py": (
-            "from piravel import Route, view\n\n"
-            "Route.get('/', lambda: view('welcome'))\n"
+            "from piravel import Route, view\n\n\n"
+            "@Route.get('/')\n"
+            "def welcome():\n"
+            "    return view('welcome')\n"
         ),
         "routes/api.py": (
             "from piravel import Route\n\n"
-            "# Every route here is prefixed with /api.\n"
-            "Route.get('/ping', lambda: {'pong': True})\n"
+            "# Every route in this file is prefixed with /api and uses the api middleware group.\n\n\n"
+            "@Route.get('/ping')\n"
+            "def ping():\n"
+            "    return {'pong': True}\n"
         ),
         "routes/console.py": (
-            "from piravel import Artisan, Schedule\n\n"
-            "# Closure-based console commands. Named ones live in app/Console/Commands.\n"
-            "Artisan.command('inspire', lambda command: command.comment('Simplicity is the ultimate sophistication.'))\n\n"
-            "# Scheduled tasks, run by `piravel schedule:run` once a minute (or `piravel schedule:work` while developing).\n"
+            "from piravel import Artisan\n\n\n"
+            "# Closure commands. Class-based ones live in app/Console/Commands (piravel make:command).\n"
+            "@Artisan.command('inspire')\n"
+            "def inspire(command):\n"
+            "    command.comment('Simplicity is the ultimate sophistication.')\n\n\n"
+            "# Scheduled tasks run when cron calls `piravel schedule:run` once a minute\n"
+            "# (or while `piravel schedule:work` is running in development). Uncomment to try:\n"
+            "#\n"
+            "# from piravel import Schedule\n"
+            "#\n"
             "# Schedule.command('inspire').hourly()\n"
         ),
         "storage/app/.gitignore": "*\n!public/\n!.gitignore\n",
@@ -476,8 +603,8 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
         "storage/framework/sessions/.gitignore": "*\n!.gitignore\n",
         "storage/framework/views/.gitignore": "*\n!.gitignore\n",
         "storage/logs/.gitignore": "*\n!.gitignore\n",
-        "tests/__init__.py": "",
-        "tests/Feature/__init__.py": "",
+        "tests/__init__.py": "\"\"\"Tests, run with `pytest`. Feature/ tests make requests to the app; Unit/ tests check one piece alone.\"\"\"\n",
+        "tests/Feature/__init__.py": "\"\"\"Feature tests: requests to the application and the responses it gives.\"\"\"\n",
         "tests/Feature/ExampleTest.py": (
             "from piravel.testing import TestCase\n\n\n"
             "class ExampleTest(TestCase):\n"
@@ -485,7 +612,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "        response = this.get('/')\n"
             "        response.assertStatus(200)\n"
         ),
-        "tests/Unit/__init__.py": "",
+        "tests/Unit/__init__.py": "\"\"\"Unit tests: one class or function at a time.\"\"\"\n",
         "tests/Unit/ExampleTest.py": (
             "from piravel.testing import TestCase\n\n\n"
             "class ExampleTest(TestCase):\n"
