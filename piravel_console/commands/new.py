@@ -464,9 +464,11 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "Route.get('/ping', lambda: {'pong': True})\n"
         ),
         "routes/console.py": (
-            "from piravel import Artisan\n\n"
+            "from piravel import Artisan, Schedule\n\n"
             "# Closure-based console commands. Named ones live in app/Console/Commands.\n"
-            "# Artisan.command('inspire', lambda command: command.comment('Simplicity is the ultimate sophistication.'))\n"
+            "Artisan.command('inspire', lambda command: command.comment('Simplicity is the ultimate sophistication.'))\n\n"
+            "# Scheduled tasks, run by `piravel schedule:run` once a minute (or `piravel schedule:work` while developing).\n"
+            "# Schedule.command('inspire').hourly()\n"
         ),
         "storage/app/.gitignore": "*\n!public/\n!.gitignore\n",
         "storage/app/public/.gitignore": "*\n!.gitignore\n",
