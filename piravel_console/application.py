@@ -3,7 +3,8 @@
 Commands come from three places, in this order:
 1. classes passed to `Application.add()`
 2. the `piravel.commands` entry point group of every installed package
-3. nothing else; the console does not know about the framework
+3. the `piravel.command_providers` entry point group: callables given this application, so a
+   framework can register whatever the current project defines (closure commands, app/Console/Commands)
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from piravel_console.command import Command, CommandError
 from piravel_console.output import Output
 
 ENTRY_POINT_GROUP = "piravel.commands"
+PROVIDER_ENTRY_POINT_GROUP = "piravel.command_providers"
 
 
 class Application:
@@ -48,6 +50,12 @@ class Application:
                 continue
             if isinstance(commandClass, type) and issubclass(commandClass, Command):
                 this.add(commandClass)
+        for entryPoint in entry_points(group=PROVIDER_ENTRY_POINT_GROUP):
+            try:
+                provider = entryPoint.load()
+                provider(this)
+            except Exception as e:  # a broken provider must not kill the CLI either
+                this.output.warn(f"Skipping command provider \"{entryPoint.name}\" from {entryPoint.value}: {e}")
         return this
 
     def commands(this) -> dict[str, type[Command]]:
