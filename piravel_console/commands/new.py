@@ -80,10 +80,10 @@ class NewCommand(Command):
         this.line("  Creating virtual environment")
         subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
         python = _venvPython(venv)
-        requirement = _requirement(database)
-        this.line(f"  Installing {requirement}")
+        requirements = _requirements(database)
+        this.line(f"  Installing {' and '.join(requirements)}")
         result = subprocess.run(
-            [str(python), "-m", "pip", "install", "--quiet", requirement],
+            [str(python), "-m", "pip", "install", "--quiet", *requirements],
             capture_output=True, text=True,
         )
         if result.returncode != 0:
@@ -95,7 +95,7 @@ class NewCommand(Command):
         if result.returncode != 0:
             this.warn("  Could not install piravel into the new environment yet.")
             this.line("  Run this inside the project when you are ready:")
-            this.line(f"    {python} -m pip install {requirement}")
+            this.line(f"    {python} -m pip install {' '.join(requirements)}")
 
     def _initGit(this, target: Path) -> None:
         if shutil.which("git") is None:
@@ -246,11 +246,17 @@ class DatabaseSeeder(Seeder):
 '''
 
 
-def _requirement(database: str) -> str:
-    """Piravel with SnakeORM, its default ORM, and the driver for the database picked. The ORM is an
-    extra because any other can take its place (piravel's docs/design.md, section 16)."""
+def _requirements(database: str) -> list[str]:
+    """Piravel, and SnakeORM with the driver for the database picked. SnakeORM is the app's own
+    dependency, listed next to the framework, because Piravel's core works with any ORM
+    (piravel's docs/design.md, section 16)."""
     extra = DATABASES[database]["extra"]
-    return f"piravel[{extra}]" if extra else "piravel[snakeorm]"
+    return ["piravel", f"snakeorm[{extra}]" if extra else "snakeorm"]
+
+
+def _dependencyList(database: str) -> str:
+    """The requirements as pyproject.toml writes them: "piravel", "snakeorm[mysql]"."""
+    return ", ".join(f'"{requirement}"' for requirement in _requirements(database))
 
 
 GITHUB = "https://github.com/Laozofficial"
@@ -263,7 +269,7 @@ def _githubRequirements(database: str) -> list[str]:
     extra = DATABASES[database]["extra"]
     requirements = []
     for package in _PACKAGES:
-        withExtra = f"{package}[{extra}]" if extra and package in ("snakeorm", "piravel") else package
+        withExtra = f"{package}[{extra}]" if extra and package == "snakeorm" else package
         requirements.append(f"{withExtra} @ git+{GITHUB}/{package}.git")
     return requirements
 
@@ -340,7 +346,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             f"name = \"{packageName}\"\n"
             "version = \"0.1.0\"\n"
             "requires-python = \">=3.11\"\n"
-            f"dependencies = [\"{_requirement(database)}\"]\n"
+            f"dependencies = [{_dependencyList(database)}]\n"
             "\n"
             "[project.optional-dependencies]\n"
             "dev = [\"pytest>=8\"]\n"
@@ -397,6 +403,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "Installed packages add their own first, as Laravel's package discovery does: snakeorm brings\n"
             "snakeorm.piravel.DatabaseServiceProvider, which connects config/database.py. To use another ORM,\n"
             "turn it off and list that ORM's provider here: dontDiscover = ['snakeorm']\n"
+            "(make:model, make:migration and the other ORM generators write SnakeORM code, so they stop working)\n"
             "\"\"\"\n\n"
             "providers = [\n"
             "    'app.Providers.AppServiceProvider',\n"
