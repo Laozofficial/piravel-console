@@ -66,7 +66,7 @@ def test_new_defaults_to_sqlite_without_a_terminal(tmp_path):
     assert a.run(["new", "notes", "--path", str(tmp_path), "--no-install", "--no-git"]) == 0
     env = (tmp_path / "notes" / ".env").read_text()
     assert "DB_CONNECTION=sqlite" in env and "DB_HOST" not in env
-    assert 'dependencies = ["piravel"]' in (tmp_path / "notes" / "pyproject.toml").read_text()
+    assert 'dependencies = ["piravel[snakeorm]"]' in (tmp_path / "notes" / "pyproject.toml").read_text()
 
 
 def test_new_rejects_an_unknown_database(tmp_path):
