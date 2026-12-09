@@ -33,7 +33,7 @@ def test_new_writes_the_skeleton(tmp_path):
         assert (root / relativePath).exists(), relativePath
     assert "APP_NAME=blog" in (root / ".env").read_text()
     assert re.search(r"^APP_KEY=base64:[A-Za-z0-9+/=]{40,}$", (root / ".env").read_text(), re.MULTILINE)
-    assert "class User(Model, Authenticatable" in (root / "app/Models/User.py").read_text()
+    assert "class User(HasFactory, Model, Authenticatable" in (root / "app/Models/User.py").read_text()
     assert "cd blog" in out.getvalue()
 
 
@@ -90,6 +90,11 @@ def test_new_skeleton_reads_like_a_laravel_app(tmp_path):
     for relativePath in ["config/cache.py", "config/queue.py", "config/filesystems.py", "lang/en/messages.py",
                          "passenger_wsgi.py", ".vscode/settings.json"]:
         assert (root / relativePath).exists(), relativePath
+    # Laravel ships a UserFactory and a seeder that uses it
+    assert "class UserFactory(Factory):" in (root / "database/factories/UserFactory.py").read_text()
+    assert "User.factory().create({" in (root / "database/seeders/DatabaseSeeder.py").read_text()
+    user = (root / "app/Models/User.py").read_text()
+    assert "class User(HasFactory, Model" in user and "# posts      = HasMany('Post')" in user
     index = (root / "public/index.py").read_text()
     assert "app = piravelApp.asgi()" in index and "application = piravelApp.wsgi()" in index
 
