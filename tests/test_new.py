@@ -57,7 +57,7 @@ def test_new_database_option_writes_env_and_dependency(tmp_path):
     assert code == 0
     env = (tmp_path / "shop" / ".env").read_text()
     assert "DB_CONNECTION=mysql" in env and "DB_PORT=3306" in env and "DB_DATABASE=shop" in env
-    assert 'dependencies = ["piravel", "snakeorm[mysql]"]' in (tmp_path / "shop" / "pyproject.toml").read_text()
+    assert 'dependencies = ["piravel>=0.0.1,<0.1", "snakeorm[mysql]>=0.0.1,<0.1"]' in (tmp_path / "shop" / "pyproject.toml").read_text()
     assert "'mariadb': {" in (tmp_path / "shop" / "config" / "database.py").read_text()
 
 
@@ -66,7 +66,7 @@ def test_new_defaults_to_sqlite_without_a_terminal(tmp_path):
     assert a.run(["new", "notes", "--path", str(tmp_path), "--no-install", "--no-git"]) == 0
     env = (tmp_path / "notes" / ".env").read_text()
     assert "DB_CONNECTION=sqlite" in env and "DB_HOST" not in env
-    assert 'dependencies = ["piravel", "snakeorm"]' in (tmp_path / "notes" / "pyproject.toml").read_text()
+    assert 'dependencies = ["piravel>=0.0.1,<0.1", "snakeorm>=0.0.1,<0.1"]' in (tmp_path / "notes" / "pyproject.toml").read_text()
 
 
 def test_new_rejects_an_unknown_database(tmp_path):
@@ -103,7 +103,7 @@ def test_github_requirements_keep_the_database_extra():
     from piravel_console.commands.new import _githubRequirements
 
     sqlite = _githubRequirements("sqlite")
-    assert sqlite[-1] == "piravel @ git+https://github.com/Laozofficial/piravel.git"
+    assert sqlite[-1] == "piravel @ git+https://github.com/Laozofficial/piravel.git@0.x"
     mysql = _githubRequirements("mysql")
-    assert "piravel @ git+https://github.com/Laozofficial/piravel.git" in mysql
-    assert "snakeorm[mysql] @ git+https://github.com/Laozofficial/snakeorm.git" in mysql
+    assert "piravel @ git+https://github.com/Laozofficial/piravel.git@0.x" in mysql
+    assert "snakeorm[mysql] @ git+https://github.com/Laozofficial/snakeorm.git@0.x" in mysql

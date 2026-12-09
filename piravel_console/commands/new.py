@@ -251,15 +251,21 @@ def _requirements(database: str) -> list[str]:
     dependency, listed next to the framework, because Piravel's core works with any ORM
     (piravel's docs/design.md, section 16)."""
     extra = DATABASES[database]["extra"]
-    return ["piravel", f"snakeorm[{extra}]" if extra else "snakeorm"]
+    snakeorm = f"snakeorm[{extra}]" if extra else "snakeorm"
+    return [f"piravel{RELEASE_LINE}", f"{snakeorm}{RELEASE_LINE}"]
 
 
 def _dependencyList(database: str) -> str:
-    """The requirements as pyproject.toml writes them: "piravel", "snakeorm[mysql]"."""
+    """The requirements as pyproject.toml writes them: "piravel>=0.0.1,<0.1", "snakeorm[mysql]>=0.0.1,<0.1"."""
     return ", ".join(f'"{requirement}"' for requirement in _requirements(database))
 
 
 GITHUB = "https://github.com/Laozofficial"
+# New apps stay on the release line they were made with, as Laravel's composer.json asks for
+# "^11.0": upgrades within the line never break, and the next line is a deliberate upgrade.
+RELEASE_LINE = ">=0.0.1,<0.1"
+# A GitHub install takes the maintained branch of that line, not main.
+RELEASE_BRANCH = "0.x"
 # Order matters to nobody but the reader: the framework last, after what it depends on.
 _PACKAGES = ["piravel-console", "snakeorm", "piravel-blade", "piravel-auth", "piravel-validation", "piravel"]
 
@@ -270,7 +276,7 @@ def _githubRequirements(database: str) -> list[str]:
     requirements = []
     for package in _PACKAGES:
         withExtra = f"{package}[{extra}]" if extra and package == "snakeorm" else package
-        requirements.append(f"{withExtra} @ git+{GITHUB}/{package}.git")
+        requirements.append(f"{withExtra} @ git+{GITHUB}/{package}.git@{RELEASE_BRANCH}")
     return requirements
 
 
