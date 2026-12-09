@@ -179,6 +179,70 @@ translations = {
 '''
 
 
+USER_MODEL = '''from piravel import Authenticatable, HasApiTokens, HasFactory, Model, MustVerifyEmail
+
+
+class User(HasFactory, Model, Authenticatable, HasApiTokens, MustVerifyEmail):
+    fillable = ['name', 'email', 'password']
+    hidden = ['password', 'remember_token']
+    casts = {'email_verified_at': 'datetime'}
+
+    # Relationships are class attributes. Add `from piravel import HasMany` (and the rest) to use them:
+    #
+    # posts      = HasMany('Post')                     # posts.user_id
+    # profile    = HasOne('Profile')                   # profiles.user_id
+    # latestPost = HasOne('Post').latestOfMany()       # the newest of the user's posts
+    # team       = BelongsTo('Team')                   # users.team_id
+    # roles      = BelongsToMany('Role')               # pivot table role_user
+    # comments   = HasManyThrough('Comment', 'Post')   # comments on the user's posts
+    # avatar     = MorphOne('Image', 'imageable')      # images.imageable_type + imageable_id
+    #
+    # user.posts is the loaded collection; user.posts() is the relationship, for
+    # user.posts().create({...}) or user.posts().where('published', True).get().
+'''
+
+USER_FACTORY = '''from piravel import Factory, Hash, Str, fake, now
+
+
+class UserFactory(Factory):
+    """User.factory().create() makes a user whose password is 'password'."""
+
+    password = None
+
+    def definition(this) -> dict:
+        # Hashing is slow on purpose, so every fake user shares one hash
+        if UserFactory.password is None:
+            UserFactory.password = Hash.make('password')
+        return {
+            'name': fake().name(),
+            'email': fake().unique().safeEmail(),
+            'email_verified_at': now(),
+            'password': UserFactory.password,
+            'remember_token': Str.random(10),
+        }
+
+    def unverified(this) -> 'UserFactory':
+        """User.factory().unverified().create() makes a user who has not confirmed their email."""
+        return this.state({'email_verified_at': None})
+'''
+
+DATABASE_SEEDER = '''from piravel import Seeder, public
+from app.Models import User
+
+
+class DatabaseSeeder(Seeder):
+    @public
+    def run(this):
+        """Seed the application's database: piravel db:seed"""
+        # User.factory().count(10).create()
+
+        User.factory().create({
+            'name': 'Test User',
+            'email': 'test@example.com',
+        })
+'''
+
+
 def _requirement(database: str) -> str:
     extra = DATABASES[database]["extra"]
     return f"piravel[{extra}]" if extra else "piravel"
@@ -298,13 +362,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "Each model is imported here, so `from app.Models import User` works.\n\"\"\"\n\n"
             "from .User import User\n"
         ),
-        "app/Models/User.py": (
-            "from piravel import Authenticatable, HasApiTokens, Model, MustVerifyEmail\n\n\n"
-            "class User(Model, Authenticatable, HasApiTokens, MustVerifyEmail):\n"
-            "    fillable = ['name', 'email', 'password']\n"
-            "    hidden = ['password', 'remember_token']\n"
-            "    casts = {'email_verified_at': 'datetime'}\n"
-        ),
+        "app/Models/User.py": USER_MODEL,
         "app/Policies/__init__.py": "\"\"\"Policies decide who may do what to a model. Create one with `piravel make:policy PostPolicy --model=Post`.\"\"\"\n",
         "app/Providers/__init__.py": (
             "\"\"\"Service providers register and boot the application's services.\"\"\"\n\n"
@@ -492,7 +550,11 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "}\n"
         ),
         "database/__init__.py": "\"\"\"Migrations, factories and seeders.\"\"\"\n",
-        "database/factories/.gitkeep": "",
+        "database/factories/__init__.py": (
+            "\"\"\"Model factories: fake records for seeders and tests. User.factory() finds UserFactory here.\n\n"
+            "Create one with `piravel make:factory PostFactory`.\n\"\"\"\n"
+        ),
+        "database/factories/UserFactory.py": USER_FACTORY,
         "database/migrations/.gitkeep": "",
         "database/migrations/0001_01_01_000000_create_users_table.py": (
             "from piravel import Migration, Schema\n\n\n"
@@ -523,14 +585,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "        Schema.dropIfExists('users')\n"
         ),
         "database/seeders/__init__.py": "\"\"\"Seeders fill the database with data. Run them with `piravel db:seed`.\"\"\"\n",
-        "database/seeders/DatabaseSeeder.py": (
-            "from piravel import Seeder, public\n\n\n"
-            "class DatabaseSeeder(Seeder):\n"
-            "    @public\n"
-            "    def run(this):\n"
-            "        \"\"\"Seed the application's database.\"\"\"\n"
-            "        pass\n"
-        ),
+        "database/seeders/DatabaseSeeder.py": DATABASE_SEEDER,
         "config/cache.py": CACHE_CONFIG,
         "config/queue.py": QUEUE_CONFIG,
         "config/filesystems.py": FILESYSTEMS_CONFIG,
