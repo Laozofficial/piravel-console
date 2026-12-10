@@ -1,5 +1,5 @@
-import re
 import io
+import re
 
 from venom_console import Application
 from venom_console.commands.new import NewCommand
@@ -94,7 +94,7 @@ def test_new_skeleton_reads_like_a_laravel_app(tmp_path):
     assert "class UserFactory(Factory):" in (root / "database/factories/UserFactory.py").read_text()
     assert "User.factory().create({" in (root / "database/seeders/DatabaseSeeder.py").read_text()
     user = (root / "app/Models/User.py").read_text()
-    assert "class User(HasFactory, Model" in user and "# posts      = HasMany('Post')" in user
+    assert "class User(HasFactory, Model" in user and "#     return this.hasMany('Post')" in user
     index = (root / "public/index.py").read_text()
     assert "app = venomApp.asgi()" in index and "application = venomApp.wsgi()" in index
 

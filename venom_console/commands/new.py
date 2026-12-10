@@ -188,15 +188,25 @@ class User(HasFactory, Model, Authenticatable, HasApiTokens, MustVerifyEmail):
     hidden = ['password', 'remember_token']
     casts = {'email_verified_at': 'datetime'}
 
-    # Relationships are class attributes. Add `from venomorm import HasMany` (and the rest) to use them:
+    # Relationships are methods, as in Laravel:
     #
-    # posts      = HasMany('Post')                     # posts.user_id
-    # profile    = HasOne('Profile')                   # profiles.user_id
-    # latestPost = HasOne('Post').latestOfMany()       # the newest of the user's posts
-    # team       = BelongsTo('Team')                   # users.team_id
-    # roles      = BelongsToMany('Role')               # pivot table role_user
-    # comments   = HasManyThrough('Comment', 'Post')   # comments on the user's posts
-    # avatar     = MorphOne('Image', 'imageable')      # images.imageable_type + imageable_id
+    # def posts(this):
+    #     return this.hasMany('Post')                     # posts.user_id
+    #
+    # def profile(this):
+    #     return this.hasOne('Profile')                   # profiles.user_id
+    #
+    # def latestPost(this):
+    #     return this.hasOne('Post').latestOfMany()       # the newest of the user's posts
+    #
+    # def team(this):
+    #     return this.belongsTo('Team')                   # users.team_id
+    #
+    # def roles(this):
+    #     return this.belongsToMany('Role')               # pivot table role_user
+    #
+    # def comments(this):
+    #     return this.hasManyThrough('Comment', 'Post')   # comments on the user's posts
     #
     # user.posts is the loaded collection; user.posts() is the relationship, for
     # user.posts().create({...}) or user.posts().where('published', True).get().
