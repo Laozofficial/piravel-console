@@ -257,24 +257,26 @@ class DatabaseSeeder(Seeder):
 
 
 def _requirements(database: str) -> list[str]:
-    """Venom, and VenomORM with the driver for the database picked. VenomORM is the app's own
-    dependency, listed next to the framework, because Venom's core works with any ORM
-    (venom's docs/design.md, section 16)."""
+    """Venom, and VenomORM with the driver for the database picked. The framework already brings
+    VenomORM; the app lists it too so the driver extra and its version floor are explicit."""
     extra = DATABASES[database]["extra"]
     # VenomORM installs as venom-orm and is imported as venomorm.
     orm = f"venom-orm[{extra}]" if extra else "venom-orm"
-    return [f"venom-framework{RELEASE_LINE}", f"{orm}{RELEASE_LINE}"]
+    return [f"venom-framework{FRAMEWORK_RELEASE}", f"{orm}{ORM_RELEASE}"]
 
 
 def _dependencyList(database: str) -> str:
-    """The requirements as pyproject.toml writes them: "venom-framework>=0.0.1,<0.1", "venom-orm[mysql]>=0.0.1,<0.1"."""
+    """The requirements as pyproject.toml writes them: "venom-framework>=0.0.13,<0.1", "venom-orm[mysql]>=0.0.6,<0.1"."""
     return ", ".join(f'"{requirement}"' for requirement in _requirements(database))
 
 
 GITHUB = "https://github.com/Laozofficial"
 # New apps stay on the release line they were made with, as Laravel's composer.json asks for
 # "^11.0": upgrades within the line never break, and the next line is a deliberate upgrade.
-RELEASE_LINE = ">=0.0.1,<0.1"
+# The floors are the oldest releases known to work together, so a new app never resolves to an
+# older pair that does not.
+FRAMEWORK_RELEASE = ">=0.0.13,<0.1"
+ORM_RELEASE = ">=0.0.6,<0.1"
 # A GitHub install takes the maintained branch of that line, not main.
 RELEASE_BRANCH = "0.x"
 # Repositories whose PyPI name differs from the repository name.

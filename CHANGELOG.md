@@ -11,6 +11,18 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.4] - 2026-12-10
+
+### Changed
+
+- `venom new` writes current version floors, `venom-framework>=0.0.13,<0.1` and `venom-orm>=0.0.6,<0.1`, so a new app always gets a framework and ORM that work together. VenomORM is installed in every new project.
+
+## [0.0.3] - 2026-12-10
+
+### Changed
+
+- Generators follow Laravel: relationships as methods, migrations with `up()`/`down()`.
+
 ## [0.0.2] - 2026-12-09
 
 ### Changed
@@ -21,6 +33,8 @@ read and patched:
 
 The first release. The command framework and the `venom` executable.
 
-[Unreleased]: https://github.com/Laozofficial/venom-console/compare/v0.0.2...0.x
+[Unreleased]: https://github.com/Laozofficial/venom-console/compare/v0.0.4...0.x
+[0.0.4]: https://github.com/Laozofficial/venom-console/compare/v0.0.3...v0.0.4
+[0.0.3]: https://github.com/Laozofficial/venom-console/compare/v0.0.2...v0.0.3
 [0.0.2]: https://github.com/Laozofficial/venom-console/compare/v0.0.1...v0.0.2
 [0.0.1]: https://github.com/Laozofficial/venom-console/releases/tag/v0.0.1
