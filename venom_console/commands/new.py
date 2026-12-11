@@ -266,7 +266,7 @@ def _requirements(database: str) -> list[str]:
 
 
 def _dependencyList(database: str) -> str:
-    """The requirements as pyproject.toml writes them: "venom-framework>=0.0.13,<0.1", "venom-orm[mysql]>=0.0.6,<0.1"."""
+    """The requirements as pyproject.toml writes them: "venom-framework>=0.0.14,<0.1", "venom-orm[mysql]>=0.0.7,<0.1"."""
     return ", ".join(f'"{requirement}"' for requirement in _requirements(database))
 
 
@@ -275,8 +275,8 @@ GITHUB = "https://github.com/Laozofficial"
 # "^11.0": upgrades within the line never break, and the next line is a deliberate upgrade.
 # The floors are the oldest releases known to work together, so a new app never resolves to an
 # older pair that does not.
-FRAMEWORK_RELEASE = ">=0.0.13,<0.1"
-ORM_RELEASE = ">=0.0.6,<0.1"
+FRAMEWORK_RELEASE = ">=0.0.14,<0.1"
+ORM_RELEASE = ">=0.0.7,<0.1"
 # A GitHub install takes the maintained branch of that line, not main.
 RELEASE_BRANCH = "0.x"
 # Repositories whose PyPI name differs from the repository name.
@@ -376,6 +376,18 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "[tool.pytest.ini_options]\n"
             "testpaths = [\"tests\"]\n"
             "python_files = [\"*Test.py\", \"test_*.py\"]\n"
+            "\n"
+            "# Where `venom make:*` writes each kind of class, and where Venom finds it again.\n"
+            "# Every folder below is the default; uncomment a line and change it to move that kind.\n"
+            "[tool.venom.paths]\n"
+            "# models = \"app/Models\"\n"
+            "# controllers = \"app/Http/Controllers\"\n"
+            "# policies = \"app/Policies\"\n"
+            "# migrations = \"database/migrations\"\n"
+            "# seeders = \"database/seeders\"\n"
+            "# factories = \"database/factories\"\n"
+            "# views = \"resources/views\"\n"
+            "# Every kind: https://venom.twelveai.app/docs/0.x/structure#moving-folders\n"
         ),
         "app/__init__.py": "\"\"\"Your application's code. Every folder below is a Python package, so `from app.Models import User` works.\"\"\"\n",
         "app/Console/__init__.py": "\"\"\"Console code: commands live in Commands/.\"\"\"\n",

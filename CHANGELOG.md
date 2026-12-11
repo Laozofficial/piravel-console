@@ -11,6 +11,12 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.5] - 2026-12-11
+
+### Changed
+
+- `venom new` writes `venom-framework>=0.0.14,<0.1` and `venom-orm>=0.0.7,<0.1`, and a commented `[tool.venom.paths]` table in `pyproject.toml` that shows the default folders and how to move them.
+
 ## [0.0.4] - 2026-12-10
 
 ### Changed

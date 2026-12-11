@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "venom-console"
-version = "0.0.4"
+version = "0.0.5"
 description = "The command framework and `venom` executable behind the Venom framework."
 readme = "README.md"
 license = { file = "LICENSE" }
