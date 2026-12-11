@@ -1,4 +1,5 @@
 import io
+import json
 import re
 
 from venom_console import Application
@@ -28,6 +29,7 @@ def test_new_writes_the_skeleton(tmp_path):
         "database/seeders/DatabaseSeeder.py", "public/index.py", "resources/views/welcome.fang.html",
         "routes/web.py", "routes/api.py", "routes/console.py", "storage/logs/.gitignore",
         "tests/Feature/ExampleTest.py", "tests/Unit/ExampleTest.py", ".env", ".env.example", "pyproject.toml",
+        "package.json", "vite.config.js", "resources/css/app.css", "resources/js/app.js",
     ]
     for relativePath in expected:
         assert (root / relativePath).exists(), relativePath
@@ -35,6 +37,13 @@ def test_new_writes_the_skeleton(tmp_path):
     assert re.search(r"^APP_KEY=base64:[A-Za-z0-9+/=]{40,}$", (root / ".env").read_text(), re.MULTILINE)
     assert "class User(HasFactory, Model, Authenticatable" in (root / "app/Models/User.py").read_text()
     assert "cd blog" in out.getvalue()
+    # Vite is ready to use: the build goes where @vite looks for it, and neither it nor node_modules is committed
+    viteConfig = (root / "vite.config.js").read_text()
+    assert "outDir: 'public/build'" in viteConfig and "manifest: 'manifest.json'" in viteConfig
+    assert "path.resolve('public/hot')" in viteConfig
+    assert json.loads((root / "package.json").read_text())["scripts"] == {"dev": "vite", "build": "vite build"}
+    ignored = (root / ".gitignore").read_text().splitlines()
+    assert {"node_modules/", "public/build/", "public/hot"} <= set(ignored)
 
 
 def test_new_refuses_a_non_empty_folder(tmp_path):
@@ -57,7 +66,7 @@ def test_new_database_option_writes_env_and_dependency(tmp_path):
     assert code == 0
     env = (tmp_path / "shop" / ".env").read_text()
     assert "DB_CONNECTION=mysql" in env and "DB_PORT=3306" in env and "DB_DATABASE=shop" in env
-    assert 'dependencies = ["venom-framework>=0.0.14,<0.1", "venom-orm[mysql]>=0.0.7,<0.1"]' in (tmp_path / "shop" / "pyproject.toml").read_text()
+    assert 'dependencies = ["venom-framework>=0.0.15,<0.1", "venom-orm[mysql]>=0.0.7,<0.1"]' in (tmp_path / "shop" / "pyproject.toml").read_text()
     assert "'mariadb': {" in (tmp_path / "shop" / "config" / "database.py").read_text()
 
 
@@ -66,7 +75,7 @@ def test_new_defaults_to_sqlite_without_a_terminal(tmp_path):
     assert a.run(["new", "notes", "--path", str(tmp_path), "--no-install", "--no-git"]) == 0
     env = (tmp_path / "notes" / ".env").read_text()
     assert "DB_CONNECTION=sqlite" in env and "DB_HOST" not in env
-    assert 'dependencies = ["venom-framework>=0.0.14,<0.1", "venom-orm>=0.0.7,<0.1"]' in (tmp_path / "notes" / "pyproject.toml").read_text()
+    assert 'dependencies = ["venom-framework>=0.0.15,<0.1", "venom-orm>=0.0.7,<0.1"]' in (tmp_path / "notes" / "pyproject.toml").read_text()
 
 
 def test_new_rejects_an_unknown_database(tmp_path):

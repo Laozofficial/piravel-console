@@ -256,6 +256,76 @@ class DatabaseSeeder(Seeder):
 '''
 
 
+VITE_CONFIG = """import fs from 'node:fs'
+import path from 'node:path'
+import { defineConfig } from 'vite'
+
+// Connects Vite to Venom. While `npm run dev` runs, it writes the dev server's address to
+// public/hot, which is how @vite knows to load from it, and it reloads the browser when a
+// view, a route or a translation changes. `npm run build` writes the finished files and
+// their manifest to public/build.
+function venom({ input, refresh = ['resources/views', 'routes', 'lang'] }) {
+    const hotFile = path.resolve('public/hot')
+    return {
+        name: 'venom',
+        config: (userConfig, { command }) => ({
+            base: command === 'build' ? '/build/' : '',
+            publicDir: false,
+            build: {
+                manifest: 'manifest.json',
+                outDir: 'public/build',
+                emptyOutDir: true,
+                rollupOptions: { input },
+            },
+            server: {
+                strictPort: true,
+                origin: userConfig.server?.origin ?? `http://localhost:${userConfig.server?.port ?? 5173}`,
+            },
+        }),
+        configureServer(server) {
+            server.httpServer?.once('listening', () => fs.writeFileSync(hotFile, server.config.server.origin))
+            process.on('exit', () => fs.rmSync(hotFile, { force: true }))
+            for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+                process.on(signal, () => process.exit())
+            }
+            const watched = refresh.map((folder) => path.resolve(folder))
+            server.watcher.add(watched)
+            server.watcher.on('change', (file) => {
+                if (watched.some((folder) => path.resolve(file).startsWith(folder))) {
+                    server.ws.send({ type: 'full-reload', path: '*' })
+                }
+            })
+        },
+    }
+}
+
+export default defineConfig({
+    plugins: [
+        venom({ input: ['resources/css/app.css', 'resources/js/app.js'] }),
+    ],
+})
+"""
+
+PACKAGE_JSON = """{
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build"
+    },
+    "devDependencies": {
+        "vite": "^8.0.0"
+    }
+}
+"""
+
+APP_CSS = """/* Your styles. Load them in a view with @vite(['resources/css/app.css', 'resources/js/app.js']). */
+"""
+
+APP_JS = """// Your JavaScript. `npm run dev` serves it while you work; `npm run build` writes it to public/build.
+"""
+
+
 def _requirements(database: str) -> list[str]:
     """Venom, and VenomORM with the driver for the database picked. The framework already brings
     VenomORM; the app lists it too so the driver extra and its version floor are explicit."""
@@ -266,7 +336,7 @@ def _requirements(database: str) -> list[str]:
 
 
 def _dependencyList(database: str) -> str:
-    """The requirements as pyproject.toml writes them: "venom-framework>=0.0.14,<0.1", "venom-orm[mysql]>=0.0.7,<0.1"."""
+    """The requirements as pyproject.toml writes them: "venom-framework>=0.0.15,<0.1", "venom-orm[mysql]>=0.0.7,<0.1"."""
     return ", ".join(f'"{requirement}"' for requirement in _requirements(database))
 
 
@@ -275,7 +345,7 @@ GITHUB = "https://github.com/Laozofficial"
 # "^11.0": upgrades within the line never break, and the next line is a deliberate upgrade.
 # The floors are the oldest releases known to work together, so a new app never resolves to an
 # older pair that does not.
-FRAMEWORK_RELEASE = ">=0.0.14,<0.1"
+FRAMEWORK_RELEASE = ">=0.0.15,<0.1"
 ORM_RELEASE = ">=0.0.7,<0.1"
 # A GitHub install takes the maintained branch of that line, not main.
 RELEASE_BRANCH = "0.x"
@@ -360,6 +430,7 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             ".venv/\n__pycache__/\n*.py[cod]\n.env\n.env.backup\n*.sqlite\n"
             "storage/app/*\n!storage/app/public/\nstorage/framework/cache/*\nstorage/framework/sessions/*\n"
             "storage/framework/views/*\nstorage/logs/*\n!**/.gitkeep\n"
+            "node_modules/\npublic/build/\npublic/hot\n"
         ),
         ".env.example": envFile,
         ".env": envFile,
@@ -668,8 +739,10 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "}\n"
         ),
         "public/robots.txt": "User-agent: *\nDisallow:\n",
-        "resources/css/app.css": "",
-        "resources/js/app.js": "",
+        "resources/css/app.css": APP_CSS,
+        "resources/js/app.js": APP_JS,
+        "package.json": PACKAGE_JSON,
+        "vite.config.js": VITE_CONFIG,
         "resources/views/welcome.fang.html": (
             "<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n"
             "  <title>{{ $appName }}</title>\n</head>\n<body>\n"
