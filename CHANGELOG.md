@@ -11,6 +11,12 @@ read and patched:
 
 ## [Unreleased]
 
+## [0.0.7] - 2026-12-12
+
+### Added
+
+- `venom new --database=sqlsrv`: a new application set up for SQL Server, with the `sqlsrv` connection in `config/database.py`, port 1433 in `.env` and `venom-orm[sqlsrv]` in its dependencies. SQL Server is also offered when `venom new` asks which database to use.
+
 ## [0.0.6] - 2026-12-11
 
 ### Added
