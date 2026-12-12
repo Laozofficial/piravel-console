@@ -14,6 +14,6 @@ from venom_console.application import Application
 from venom_console.command import Command
 from venom_console.signature import Signature
 
-__version__ = "0.0.6"
+__version__ = "0.0.7"
 
 __all__ = ["Application", "Command", "Signature", "__version__"]

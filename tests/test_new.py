@@ -70,6 +70,31 @@ def test_new_database_option_writes_env_and_dependency(tmp_path):
     assert "'mariadb': {" in (tmp_path / "shop" / "config" / "database.py").read_text()
 
 
+def test_new_database_option_accepts_sql_server(tmp_path):
+    a, out, err = make()
+    code = a.run(["new", "shop", "--path", str(tmp_path), "--database", "sqlsrv", "--no-install", "--no-git"])
+    assert code == 0
+    assert "Database: SQL Server" in out.getvalue()
+    env = (tmp_path / "shop" / ".env").read_text()
+    assert "DB_CONNECTION=sqlsrv" in env and "DB_PORT=1433" in env and "DB_USERNAME=sa" in env
+    assert "DB_PORT=1433" in (tmp_path / "shop" / ".env.example").read_text()
+    # The sqlsrv extra arrived in VenomORM 0.0.8, so the app asks for at least that
+    assert 'dependencies = ["venom-framework>=0.0.15,<0.1", "venom-orm[sqlsrv]>=0.0.8,<0.1"]' in (tmp_path / "shop" / "pyproject.toml").read_text()
+    database = (tmp_path / "shop" / "config" / "database.py").read_text()
+    assert "'driver': 'sqlsrv'," in database and "env('DB_PORT', '1433')" in database
+
+
+def test_new_offers_sql_server_when_it_asks(tmp_path, monkeypatch):
+    import sys
+
+    a, out, err = make()
+    monkeypatch.setattr(sys, "stdin", io.StringIO("4\n"))
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    assert a.run(["new", "shop", "--path", str(tmp_path), "--no-install", "--no-git"]) == 0
+    assert "[4] SQL Server" in out.getvalue()
+    assert "DB_CONNECTION=sqlsrv" in (tmp_path / "shop" / ".env").read_text()
+
+
 def test_new_defaults_to_sqlite_without_a_terminal(tmp_path):
     a, out, err = make()
     assert a.run(["new", "notes", "--path", str(tmp_path), "--no-install", "--no-git"]) == 0
@@ -81,6 +106,7 @@ def test_new_defaults_to_sqlite_without_a_terminal(tmp_path):
 def test_new_rejects_an_unknown_database(tmp_path):
     a, out, err = make()
     assert a.run(["new", "shop", "--path", str(tmp_path), "--database", "oracle", "--no-install", "--no-git"]) == 1
+    assert "sqlite, mysql, mariadb, pgsql, sqlsrv" in err.getvalue()
 
 
 def test_new_skeleton_reads_like_a_laravel_app(tmp_path):
@@ -116,6 +142,7 @@ def test_github_requirements_keep_the_database_extra():
     mysql = _githubRequirements("mysql")
     assert "venom-framework @ git+https://github.com/Laozofficial/venom.git@0.x" in mysql
     assert "venom-orm[mysql] @ git+https://github.com/Laozofficial/venom-orm.git@0.x" in mysql
+    assert "venom-orm[sqlsrv] @ git+https://github.com/Laozofficial/venom-orm.git@0.x" in _githubRequirements("sqlsrv")
 
 
 def test_new_documents_the_paths_table_with_every_folder_left_at_its_default(tmp_path):

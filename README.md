@@ -10,7 +10,7 @@ It knows nothing about the framework. It provides:
   `venom.commands` entry point group
 - coloured output, tables, prompts and confirmations
 - `venom new <name>`, which works before any framework is installed. It asks which database
-  the app will use (`--database=sqlite|mysql|mariadb|pgsql` to skip the question), writes the
+  the app will use (`--database=sqlite|mysql|mariadb|pgsql|sqlsrv` to skip the question), writes the
   `.env` for it, and installs `venom` with the matching driver extra into the project's venv
 
 ```python
