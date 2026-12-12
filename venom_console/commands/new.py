@@ -25,7 +25,7 @@ class NewCommand(Command):
     signature = (
         "new {name : The name of the project folder}"
         " {--path= : Create the project inside this folder instead of the current one}"
-        " {--database= : The database the app will use: sqlite, mysql, mariadb or pgsql}"
+        " {--database= : The database the app will use: sqlite, mysql, mariadb, pgsql or sqlsrv}"
         " {--no-interaction : Never ask questions; take the defaults}"
         " {--no-install : Skip creating the virtual environment and installing venom}"
         " {--no-git : Skip git init}"
@@ -113,6 +113,7 @@ DATABASES = {
     "mysql": {"label": "MySQL", "extra": "mysql", "port": "3306"},
     "mariadb": {"label": "MariaDB", "extra": "mariadb", "port": "3306"},
     "pgsql": {"label": "PostgreSQL", "extra": "pgsql", "port": "5432"},
+    "sqlsrv": {"label": "SQL Server", "extra": "sqlsrv", "port": "1433"},
 }
 
 
@@ -332,7 +333,7 @@ def _requirements(database: str) -> list[str]:
     extra = DATABASES[database]["extra"]
     # VenomORM installs as venom-orm and is imported as venomorm.
     orm = f"venom-orm[{extra}]" if extra else "venom-orm"
-    return [f"venom-framework{FRAMEWORK_RELEASE}", f"{orm}{ORM_RELEASE}"]
+    return [f"venom-framework{FRAMEWORK_RELEASE}", f"{orm}{ORM_RELEASES.get(database, ORM_RELEASE)}"]
 
 
 def _dependencyList(database: str) -> str:
@@ -347,6 +348,10 @@ GITHUB = "https://github.com/Laozofficial"
 # older pair that does not.
 FRAMEWORK_RELEASE = ">=0.0.15,<0.1"
 ORM_RELEASE = ">=0.0.7,<0.1"
+# A database whose driver extra arrived in a later VenomORM release asks for that release.
+ORM_RELEASES = {"sqlsrv": ">=0.0.8,<0.1"}
+# The user a local server of each kind is installed with.
+DATABASE_USERS = {"pgsql": "postgres", "sqlsrv": "sa"}
 # A GitHub install takes the maintained branch of that line, not main.
 RELEASE_BRANCH = "0.x"
 # Repositories whose PyPI name differs from the repository name.
@@ -370,7 +375,7 @@ def _databaseEnv(database: str, name: str) -> str:
     if database == "sqlite":
         return "DB_CONNECTION=sqlite\n# DB_DATABASE=database/database.sqlite\n"
     port = DATABASES[database]["port"]
-    user = "postgres" if database == "pgsql" else "root"
+    user = DATABASE_USERS.get(database, "root")
     return (
         f"DB_CONNECTION={database}\n"
         "DB_HOST=127.0.0.1\n"
@@ -655,6 +660,14 @@ def _writeSkeleton(target: Path, name: str, database: str = "sqlite") -> None:
             "            'port': env('DB_PORT', '5432'),\n"
             "            'database': env('DB_DATABASE', 'venom'),\n"
             "            'username': env('DB_USERNAME', 'postgres'),\n"
+            "            'password': env('DB_PASSWORD', ''),\n"
+            "        },\n"
+            "        'sqlsrv': {\n"
+            "            'driver': 'sqlsrv',\n"
+            "            'host': env('DB_HOST', '127.0.0.1'),\n"
+            "            'port': env('DB_PORT', '1433'),\n"
+            "            'database': env('DB_DATABASE', 'venom'),\n"
+            "            'username': env('DB_USERNAME', 'sa'),\n"
             "            'password': env('DB_PASSWORD', ''),\n"
             "        },\n"
             "    },\n"
